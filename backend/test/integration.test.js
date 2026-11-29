@@ -154,15 +154,16 @@ async function testItems(t, request, fixtures) {
       { ...drinkBody, maMon: rejected, trangThaiKinhDoanh: selling }), 51210);
     assert.deepEqual(await readFixtures(fixtures), emptyFixtures);
     assert.deepEqual(await request('POST', itemPath, 201, drinkBody), { data: { MaMon: drink } });
-    assert.deepEqual(await request('POST', itemPath, 201, toppingBody), { data: { MaMon: topping } });
+    await request('POST', itemPath, 400, { ...toppingBody, soLuongTon: -1 });
+    assert.deepEqual(await request('POST', itemPath, 201, { ...toppingBody, soLuongTon: 12 }), { data: { MaMon: topping } });
 
     const initial = await request('GET', itemPath, 200);
     const drinkRow = initial.data.find(row => row.maMon === drink);
     const toppingRow = initial.data.find(row => row.maMon === topping);
     assert.equal(drinkRow.tenMon, drinkBody.tenMon);
     assert.equal(toppingRow.tenMon, toppingBody.tenMon);
-    assert.deepEqual(drinkRow.sizes, [size('S', 0, inactive)]);
-    assert.deepEqual(toppingRow.sizes, [size('TC', 0, inactive)]);
+    assert.deepEqual(drinkRow.sizes, [{ ...size('S', 0, inactive), soLuongTon: null, soPhanCoTheLam: null }]);
+    assert.deepEqual(toppingRow.sizes, [{ ...size('TC', 0, inactive), soLuongTon: 12, soPhanCoTheLam: null }]);
 
     const drafts = await readFixtures(fixtures);
     requireBusinessError(await request('PATCH', stateUrl, 409, { trangThaiKinhDoanh: selling }), 51212);
@@ -184,12 +185,27 @@ async function testItems(t, request, fixtures) {
     requireBusinessError(await request('DELETE', drinkSizeUrl + '/S', 409), 51212);
     assert.deepEqual(await readFixtures(fixtures), active);
 
-    assert.deepEqual(await request('POST', drinkSizeUrl, 201, size('M', 35000, selling)),
+    const inventory = async (code) => {
+      const { data } = await request('GET', itemPath, 200);
+      return data.find(row => row.maMon === drink).sizes.find(row => row.maSize === code).soLuongTon;
+    };
+    const update = { giaBan: activeSize.giaBan, trangThaiSize: selling };
+    await request('PUT', drinkSizeUrl + '/S', 200, { ...update, soLuongTon: 0 });
+    assert.equal(await inventory('S'), 0);
+    await request('PUT', drinkSizeUrl + '/S', 200, update);
+    assert.equal(await inventory('S'), 0);
+    await request('PUT', drinkSizeUrl + '/S', 400, { ...update, soLuongTon: 1.5 });
+    assert.equal(await inventory('S'), 0);
+    await request('PUT', drinkSizeUrl + '/S', 200, { ...update, soLuongTon: null });
+    assert.equal(await inventory('S'), null);
+
+    assert.deepEqual(await request('POST', drinkSizeUrl, 201, { ...size('M', 35000, selling), soLuongTon: 7 }),
       { data: { MaMon: drink, MaSize: 'M', GiaBan: 35000, TrangThaiSize: selling } });
+    assert.equal(await inventory('M'), 7);
     await request('DELETE', drinkSizeUrl + '/M', 204);
     const final = await request('GET', itemPath, 200);
     const item = final.data.find(row => row.maMon === drink);
-    assert.deepEqual(item.sizes, [activeSize]);
+    assert.deepEqual(item.sizes, [{ ...activeSize, soLuongTon: null, soPhanCoTheLam: null }]);
     assert.equal(item.trangThaiKinhDoanh, selling);
   });
 }
@@ -224,7 +240,93 @@ async function testReport(t, request) {
   });
 }
 
-test('Backend tích hợp 12 endpoint và health trên SQL Server', async t => {
+
+async function testAssignments(t, request, shift) {
+  const path = reportPath + '/' + shift + '/phan-cong';
+  const reportUrl = reportPath + '?tuNgay=2099-12-29&denNgay=2099-12-29';
+  const first = { maNV: 'NV01', maBan: 'B01' };
+  const second = { maNV: 'NV01', maBan: 'B02' };
+  const third = { maNV: 'NV01', maBan: 'B03' };
+  await t.test('Thêm, sửa phân công và cập nhật tổng hợp ca', async () => {
+    await request('GET', path, 404);
+    await query("INSERT dbo.CA_LAM (MaCa,NgayLam,GioBatDau,GioKetThuc) VALUES (@shift,'20991229','03:00','04:00')", { shift });
+    try {
+      const empty = (await request('GET', path, 200)).data;
+      assert.deepEqual(empty.assignments, []);
+      assert.deepEqual(empty.staff, []);
+      await query("INSERT dbo.LAM_VIEC (MaNV,MaCa) VALUES ('NV01',@shift)", { shift });
+      const options = (await request('GET', path, 200)).data;
+      assert.deepEqual(options.staff.map(row => row.MaNV), ['NV01']);
+      assert.ok(options.tables.some(row => row.MaBan === 'B02'));
+
+      await request('POST', path, 409, { ...first, maNV: 'NV02' });
+      await request('POST', path, 201, first);
+      assert.equal((await request('POST', path, 409, first)).code, 2627);
+      await request('PUT', path + '/NV01/B01', 200, second);
+      assert.equal((await request('PUT', path + '/NV01/B01', 404, second)).code, 'ASSIGNMENT_NOT_FOUND');
+      const changed = (await request('GET', path, 200)).data.assignments;
+      assert.deepEqual(changed.map(row => [row.MaNV, row.MaBan]), [['NV01', 'B02']]);
+
+      await request('POST', path, 201, first);
+      assert.equal((await request('POST', path, 409, third)).code, 51405);
+      const { data } = await request('GET', reportUrl, 200);
+      const summary = data.find(row => row.MaCa === shift);
+      assert.equal(summary.SoNhanVienPhucVu, 1);
+      assert.equal(summary.SoBanDuocPhanCong, 2);
+      assert.equal(summary.SoLuotPhanCong, 2);
+      assert.equal(summary.TinhTrang, 'Đã phân công');
+    } finally {
+      await query('SET XACT_ABORT ON; BEGIN TRAN; DELETE dbo.PHAN_CONG WHERE MaCa=@shift; DELETE dbo.LAM_VIEC WHERE MaCa=@shift; DELETE dbo.CA_LAM WHERE MaCa=@shift; COMMIT;', { shift });
+    }
+  });
+}
+
+async function testCreateShift(t, request) {
+  await t.test('Tạo ca ngày mới, xếp nhân viên và hoàn tác khi trùng giờ', async () => {
+    const url = reportPath + '/ca';
+    const payload = { ngayLam: '2099-12-30', gioBatDau: '09:00', gioKetThuc: '12:00', maNV: 'NV01' };
+    const staff = await request('GET', reportPath + '/nhan-vien-phuc-vu', 200);
+    assert.ok(staff.data.some(row => row.MaNV === 'NV01'));
+    assert.ok(!staff.data.some(row => row.MaNV === 'NV02'));
+    await request('POST', url, 400, { ...payload, gioKetThuc: '08:00' });
+    await request('POST', url, 409, { ...payload, maNV: 'NV02' });
+
+    const { data: shift } = await request('POST', url, 201, payload);
+    try {
+      assert.equal(shift.NgayLam, payload.ngayLam);
+      assert.equal(shift.GioBatDau, '09:00:00');
+      const detail = reportPath + '/' + shift.MaCa + '/phan-cong';
+      assert.deepEqual((await request('GET', detail, 200)).data.staff.map(row => row.MaNV), ['NV01']);
+      assert.equal((await request('POST', url, 409, { ...payload, gioBatDau: '10:00' })).code, 51402);
+      await request('POST', detail, 201, { maNV: 'NV01', maBan: 'B01' });
+      const report = await request('GET', reportPath + '?tuNgay=2099-12-30&denNgay=2099-12-30', 200);
+      assert.equal(report.data.filter(row => row.MaCa.startsWith('CA_') && row.MaCa.length === 30).length, 1);
+      assert.equal(report.data.find(row => row.MaCa === shift.MaCa).SoLuotPhanCong, 1);
+    } finally {
+      await query('SET XACT_ABORT ON; BEGIN TRAN; DELETE dbo.PHAN_CONG WHERE MaCa=@shift; DELETE dbo.LAM_VIEC WHERE MaCa=@shift; DELETE dbo.CA_LAM WHERE MaCa=@shift; COMMIT;', { shift: shift.MaCa });
+    }
+  });
+}
+
+async function testCreateStaff(t, request, code) {
+  await t.test('Thêm nhân viên phục vụ, giữ tên tiếng Việt và chặn trùng mã', async () => {
+    const url = reportPath + '/nhan-vien-phuc-vu';
+    const person = { maNV: code.toLowerCase(), hoTen: 'Nhân viên kiểm thử', ngayVaoLam: '2026-11-01', soBanToiDa: 2 };
+    await request('POST', url, 400, { ...person, soBanToiDa: -1 });
+    const added = await request('POST', url, 201, person);
+    try {
+      assert.deepEqual(added.data, { MaNV: code, HoTen: person.hoTen });
+      assert.ok((await request('GET', url, 200)).data.some(row => row.MaNV === code && row.HoTen === person.hoTen));
+      assert.equal((await request('POST', url, 409, { ...person, maNV: code })).code, 'STAFF_CODE_EXISTS');
+      assert.deepEqual(await query('SELECT SoBanPhuTrachToiDa FROM dbo.PHUC_VU WHERE MaNV=@code', { code }),
+        [{ SoBanPhuTrachToiDa: 2 }]);
+    } finally {
+      await query('SET XACT_ABORT ON; BEGIN TRAN; DELETE dbo.PHUC_VU WHERE MaNV=@code; DELETE dbo.NHAN_VIEN WHERE MaNV=@code; COMMIT;', { code });
+    }
+  });
+}
+
+test('Backend tích hợp các endpoint trên SQL Server', async t => {
   // Bộ kiểm thử ghi dữ liệu tạm và cần dữ liệu mẫu của đúng CSDL thử.
   const config = loadEnv();
   assert.match(config.db.name, /^BTL2_P3_DEMO(?:_[A-Za-z0-9_]{1,40})?$/, 'Chọn CSDL mẫu BTL2_P3_DEMO để chạy npm test.');
@@ -252,6 +354,9 @@ test('Backend tích hợp 12 endpoint và health trên SQL Server', async t => {
     await testCategories(t, request, fixtures);
     await testItems(t, request, fixtures);
     await testReport(t, request);
+    await testAssignments(t, request, prefix + '_CA');
+    await testCreateShift(t, request);
+    await testCreateStaff(t, request, prefix + '_NV');
   } finally {
     try {
       if (canClean) await cleanFixtures(fixtures);

@@ -1,32 +1,78 @@
+import { useEffect, useState } from 'react';
+import { danhMucMon } from '../services/danhMucMon.js';
+import { triggerMonApi } from '../services/triggerMon.js';
+import { ActionButton, KpiGrid } from '../components/DashboardControls.jsx';
+import { Icon } from '../components/Icons.jsx';
 import './homePage.css';
 
-export default function HomePage({ features }) {
+const formatter = new Intl.NumberFormat('vi-VN');
+
+export default function HomePage({ features, navigate, health }) {
+  const [refresh, setRefresh] = useState(0);
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.allSettled([danhMucMon.list(controller.signal), triggerMonApi.list(controller.signal)])
+      .then(([categories, items]) => {
+        if (controller.signal.aborted) return;
+        setData({ categories: categories.value, items: items.value });
+        setFailed(categories.status === 'rejected' || items.status === 'rejected');
+      });
+    return () => controller.abort();
+  }, [refresh]);
+
+  const categories = data?.categories;
+  const items = data?.items;
+  const roots = categories?.filter(row => !row.maDanhMucCha).length;
+  const selling = items?.filter(row => row.trangThaiKinhDoanh === 'DangBan').length;
+  const sizeCount = items?.reduce((total, row) => total + row.sizes.length, 0);
+  const count = value => value == null ? '—' : formatter.format(value);
+  const kpis = [
+    { label: 'Danh mục món', value: count(categories?.length), detail: categories && `${count(roots)} gốc · ${count(categories.length - roots)} con`, icon: 'layers' },
+    { label: 'Món thực đơn', value: count(items?.length), detail: items && `${count(selling)} đang bán · ${count(items.length - selling)} ngừng bán`, icon: 'menu' },
+    { label: 'Cấu hình size', value: count(sizeCount), detail: 'Dòng size trong thực đơn', icon: 'report' },
+    { label: 'Kết nối dữ liệu', value: { online: 'Đã kết nối', offline: 'Mất kết nối', checking: 'Đang kiểm tra' }[health], detail: 'API Express → SQL Server', icon: 'database' },
+  ];
+
   return (
-    <div className="home-page">
-      <header className="home-intro">
-        <h1>Hệ thống quản lý gọi món và đặt món</h1>
-        <p>Quản lý thực đơn, cấu hình size món và theo dõi phân công bàn theo ca.</p>
+    <section className="kv-shell home-page" aria-labelledby="home-title">
+      <header className="home-hero">
+        <div>
+          <h1 id="home-title">Tổng quan</h1>
+          <p>Theo dõi thực đơn, cấu hình size và phân công bàn theo ca ở một nơi.</p>
+          <a className="kv-btn home-hero-action" href="/mon-va-size" onClick={navigate}>Mở thực đơn <Icon name="right" /></a>
+        </div>
       </header>
 
-      <section aria-labelledby="home-features-title">
-        <h2 id="home-features-title">Chức năng</h2>
-        <ul className="home-features">
-          {features.map(({ path, label, description, sql }) => (
-            <li className="home-card" key={path}>
-              <h3><a href={path}>{label} <span aria-hidden="true">→</span></a></h3>
-              <p>{description}</p>
-              <ul className="home-sql" aria-label="Đối tượng SQL">
-                {sql.map(name => <li key={name}><code>{name}</code></li>)}
-              </ul>
-            </li>
-          ))}
-        </ul>
+      <section className="home-block" aria-labelledby="summary-title" aria-busy={data === null}>
+        <div className="kv-toolbar"><h2 id="summary-title">Tình hình hiện tại</h2>
+          <ActionButton icon="reload" disabled={data === null} onClick={() => { setData(null); setFailed(false); setRefresh(value => value + 1); }}>Tải lại</ActionButton>
+        </div>
+        {failed && <p className="kv-alert kv-error" role="alert">Không tải được một phần số liệu. Kiểm tra kết nối rồi tải lại.</p>}
+        <KpiGrid items={kpis} />
       </section>
 
-      <section className="home-architecture" aria-labelledby="home-architecture-title">
-        <h2 id="home-architecture-title">Kiến trúc hệ thống</h2>
-        <p>Giao diện React gửi yêu cầu đến API Express. SQL Server thực thi thủ tục, chạy trigger và lưu dữ liệu.</p>
+      <section className="home-block" aria-labelledby="features-title">
+        <h2 id="features-title">Thao tác nhanh</h2>
+        <div className="home-features">
+          {features.map(({ path, label, icon, description, sql }) => (
+            <a key={path} className="kv-card home-feature" href={path} onClick={navigate}>
+              <div className="home-feature-head"><span className="kv-kpi-icon"><Icon name={icon} /></span><Icon name="right" /></div>
+              <h3>{label}</h3>
+              <p>{description}</p>
+              <ul>{sql.map(name => <li key={name}><code>{name}</code></li>)}</ul>
+            </a>
+          ))}
+        </div>
       </section>
-    </div>
+      <section className="kv-card home-architecture">
+        <div><h2>Kiến trúc hệ thống</h2><p>Giao diện gửi yêu cầu đến API để thực thi nghiệp vụ trong cơ sở dữ liệu.</p></div>
+        <div aria-label="React, Express, SQL Server">
+          <span>React</span><Icon name="right" /><span>Express</span><Icon name="right" /><span>SQL Server</span>
+        </div>
+      </section>
+    </section>
   );
 }

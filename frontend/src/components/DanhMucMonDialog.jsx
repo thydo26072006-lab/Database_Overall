@@ -1,3 +1,4 @@
+import { Icon } from './Icons.jsx';
 import { useEffect, useId, useRef } from 'react';
 
 export default function DanhMucMonDialog({ mode, row, categories, busy, error, onCancel, onSave }) {
@@ -8,11 +9,13 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
   const isDelete = mode === 'delete';
   const isEdit = mode === 'edit';
   const title = { create: 'Thêm danh mục', edit: 'Sửa danh mục', delete: 'Xoá danh mục' }[mode];
-  const submitLabel = isEdit ? 'Lưu thay đổi' : title;
+  const submitLabel = isDelete ? 'Xoá' : 'Lưu';
 
   useEffect(() => {
+    const opener = document.activeElement;
     dialog.current.showModal();
     initialField.current?.focus();
+    return () => opener?.focus();
   }, []);
 
   function submit(event) {
@@ -32,7 +35,7 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
 
   return (
     <dialog
-      className="dm-dialog"
+      className="kv-dialog dm-dialog"
       ref={dialog}
       aria-labelledby={titleId}
       aria-describedby={isDelete ? descriptionId : undefined}
@@ -42,16 +45,16 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
       }}
     >
       <form onSubmit={submit}>
-        <header className="dm-dialog-header">
+        <header className="kv-dialog-head">
           <h2 id={titleId}>{title}</h2>
           <button
             type="button"
-            className="dm-close"
+            className="kv-btn kv-icon-button"
             aria-label="Đóng"
             onClick={onCancel}
             disabled={busy}
           >
-            ×
+            <Icon name="close" />
           </button>
         </header>
 
@@ -60,8 +63,8 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
             Xoá danh mục <strong>{row.tenDanhMuc}</strong> ({row.maDanhMuc})?
           </p>
         ) : (
-          <fieldset disabled={busy} className="dm-fields">
-            <label>
+          <fieldset disabled={busy} className="kv-fields">
+            <label className="kv-field">
               Mã danh mục
               <input
                 name="maDanhMuc"
@@ -72,7 +75,7 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
                 required
               />
             </label>
-            <label>
+            <label className="kv-field">
               Tên danh mục
               <input
                 name="tenDanhMuc"
@@ -82,7 +85,7 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
                 required
               />
             </label>
-            <label>
+            <label className="kv-field">
               Danh mục cha
               <select name="maDanhMucCha" defaultValue={row?.maDanhMucCha ?? ''}>
                 <option value="">Không có danh mục cha</option>
@@ -97,19 +100,19 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
         )}
 
         {error && (
-          <p className="dm-message dm-message-error" role="alert">
+          <p className="kv-alert kv-error" role="alert">
             {error.message}
             {error.code != null && <span className="dm-error-code">Mã lỗi {error.code}</span>}
           </p>
         )}
 
-        <footer className="dm-dialog-footer">
-          <button type="button" className="dm-button dm-secondary" onClick={onCancel} disabled={busy}>
-            Huỷ
+        <footer className="kv-dialog-footer">
+          <button type="button" className="kv-btn" onClick={onCancel} disabled={busy}>
+            Bỏ qua
           </button>
           <button
             type="submit"
-            className={isDelete ? 'dm-button dm-danger' : 'dm-button dm-primary'}
+            className={isDelete ? 'kv-btn kv-danger' : 'kv-btn kv-primary'}
             disabled={busy}
           >
             {busy ? 'Đang xử lý…' : submitLabel}

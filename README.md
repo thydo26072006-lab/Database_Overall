@@ -5,7 +5,7 @@
 | Thành phần | Nội dung |
 | --- | --- |
 | [frontend](frontend/) | Trang chủ, danh mục món, món và size, tổng hợp phân công theo ca |
-| [backend](backend/) | 12 endpoint nghiệp vụ và kiểm tra kết nối, dùng chung một pool SQL Server |
+| [backend](backend/) | API danh mục, món và size, báo cáo, ca làm, nhân viên phục vụ và phân công bàn, dùng chung một pool SQL Server |
 | [database](database/) | Script hợp nhất Phần 1–2, dữ liệu mẫu, thủ tục, trigger, hai hàm và các ca kiểm tra SQL |
 | [docs](docs/) | Thiết kế EERD, báo cáo, minh chứng và kịch bản demo |
 
@@ -14,8 +14,8 @@
 | Màn hình | Đối tượng SQL Server |
 | --- | --- |
 | Danh mục món | usp_N1_ThemDanhMuc, usp_N2_CapNhatDanhMuc, usp_N3_XoaDanhMuc |
-| Món và size | MON, SIZE_MON, trg_N2_Mon_TaoSizeMacDinh, trg_N2_Size_DungLoai |
-| Tổng hợp phân công theo ca | usp_N3_TongHopPhanCongTheoCa |
+| Món và size | MON, SIZE_MON, trg_N2_Mon_TaoSizeMacDinh, trg_N2_Size_DungLoai, fn_N5_TonKhoDenThoiDiem |
+| Tổng hợp phân công theo ca | usp_N3_TongHopPhanCongTheoCa, CA_LAM, LAM_VIEC, PHAN_CONG, NHAN_VIEN, PHUC_VU |
 
 Xem [tài liệu nộp bài](docs/README.md) và [phân công gốc](docs/PHAN_CONG.md).
 
@@ -93,4 +93,4 @@ Set-Location './backend'
 npm test
 ```
 
-Bộ kiểm thử tự khởi động backend, kiểm tra 12 endpoint nghiệp vụ và `/api/health`, tự dọn dữ liệu thử rồi đóng kết nối SQL (kỳ vọng 7 phép kiểm tra đạt, `fail 0`).
+Bộ kiểm thử tự khởi động backend, kiểm tra các luồng danh mục, món và size, báo cáo, phân công, tạo ca, thêm nhân viên và `/api/health`. Sau đó bộ kiểm thử tự dọn dữ liệu thử và đóng kết nối SQL.
