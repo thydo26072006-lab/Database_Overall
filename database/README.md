@@ -14,6 +14,10 @@ Script in tên CSDL mới có dạng `BTL2_P3_DEMO_<hậu tố>`. Thêm `-Databa
 
 Đặt `DB_NAME` trong `backend/.env` bằng tên CSDL vừa tạo. Dữ liệu mẫu có 6 danh mục, 7 món, 13 size và hai ca làm việc ngày 13/11/2026. Trà chanh dùng mã `TRA_CHANH` và bắt đầu ở trạng thái ngừng bán.
 
+## Cập nhật CSDL demo đã tạo
+
+Chạy [Them_So_Luong_Ton_Size.sql](Them_So_Luong_Ton_Size.sql) trong CSDL ứng dụng trước khi khởi động backend mới. Script có thể chạy lại và giữ dữ liệu hiện có.
+
 ## Dựng lại dữ liệu demo trước buổi trình bày
 
 Chạy lại lệnh khởi tạo để tạo một CSDL mới. Dừng backend, đặt lại `DB_NAME` theo kết quả rồi khởi động lại. CSDL của phiên trước vẫn sẵn sàng nếu cần chuyển lại.

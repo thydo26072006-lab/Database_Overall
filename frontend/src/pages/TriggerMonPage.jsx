@@ -1,35 +1,68 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { triggerMonApi } from '../services/triggerMon.js';
 import StatusBadge from '../components/StatusBadge.jsx';
+import MonCreateDialog, { StockInput } from '../components/MonCreateDialog.jsx';
+import { ActionButton, FilterSidebar, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
+import PaginationBar, { usePagination } from '../components/PaginationBar.jsx';
+import { Icon } from '../components/Icons.jsx';
+import { exportCsv } from '../utils/exportCsv.js';
 import './triggerMon.css';
 
 const types = { DoUong: 'Đồ uống', DoAn: 'Đồ ăn', Topping: 'Topping' };
 const statuses = { NgungBan: 'Ngừng bán', DangBan: 'Đang bán' };
 const regularSizeCodes = ['S', 'M', 'L'];
 const toppingSizeCodes = ['TC'];
+const defaultFilters = { search: '', types: [], category: '', size: '', status: '' };
 const priceInDong = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+const portions = new Intl.NumberFormat('vi-VN');
+const parseStock = value => value === '' ? null : Number(value);
+const itemColumns = [
+  ['maMon', 'Mã món'], ['tenMon', 'Tên món'], ['tenDanhMuc', 'Nhóm món'],
+  ['typeLabel', 'Loại món'], ['priceLabel', 'Giá bán'], ['statusLabel', 'Trạng thái'],
+];
 
-function StatusSelect({ name, label, value = 'NgungBan' }) {
+function priceLabel(sizes) {
+  if (!sizes.length) return '—';
+  const values = sizes.map(row => Number(row.giaBan));
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return low === high ? priceInDong.format(low) : `${priceInDong.format(low)} – ${priceInDong.format(high)}`;
+}
+
+function ItemStatus({ value }) {
+  return <StatusBadge active={value === 'DangBan'} inactiveWarning>{statuses[value]}</StatusBadge>;
+}
+
+function Info({ item }) {
+  const fields = [
+    ['Mã món', item.maMon], ['Tên món', item.tenMon], ['Nhóm món', item.tenDanhMuc], ['Loại món', types[item.loaiMon]],
+    ['Trạng thái', <ItemStatus value={item.trangThaiKinhDoanh} />],
+    ['Size đang bán / tổng size', `${item.sizes.filter(row => row.trangThaiSize === 'DangBan').length} / ${item.sizes.length}`],
+    ['Khoảng giá', priceLabel(item.sizes)],
+  ];
   return (
-    <label>
-      {label}
-      <select name={name} defaultValue={value}>
-        {Object.entries(statuses).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
-      </select>
-    </label>
+    <>
+      <dl className="mon-info">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <p className="kv-muted mon-sql-note">SQL Server tạo size mặc định bằng <code>trg_N2_Mon_TaoSizeMacDinh</code> và kiểm tra loại size bằng <code>trg_N2_Size_DungLoai</code>.</p>
+    </>
   );
 }
 
-export default function TriggerMonPage() {
+export default function TriggerMonPage({ navigate }) {
   const titleId = useId();
+  const detailId = useId();
   const sizeErrorId = useId();
   const [data, setData] = useState({ items: [], categories: [] });
+  const [filters, setFilters] = useState(defaultFilters);
   const [selectedCode, setSelectedCode] = useState(null);
+  const [tab, setTab] = useState('sizes');
   const [editCode, setEditCode] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState(null);
   const activeRead = useRef(null);
 
   const load = useCallback(async () => {
@@ -40,11 +73,8 @@ export default function TriggerMonPage() {
     setLoading(true);
     setLoadError('');
     try {
-      const [items, categories] = await Promise.all([
-        triggerMonApi.list(signal),
-        triggerMonApi.categories(signal),
-      ]);
-      if (!signal.aborted) setData({ items, categories });
+      const [items, categories] = await Promise.all([triggerMonApi.list(signal), triggerMonApi.categories(signal)]);
+      if (!signal.aborted) { setData({ items, categories }); return items; }
     } catch (error) {
       if (!signal.aborted) setLoadError(error.message);
     } finally {
@@ -57,38 +87,47 @@ export default function TriggerMonPage() {
     return () => activeRead.current?.abort();
   }, [load]);
 
-  const selected = data.items.find((item) => item.maMon === selectedCode);
-  const editing = selected?.sizes.find((size) => size.maSize === editCode);
+  const query = normalizeSearch(filters.search);
+  const filtered = data.items.filter(item =>
+    normalizeSearch(item.maMon + ' ' + item.tenMon).includes(query) &&
+    (!filters.types.length || filters.types.includes(item.loaiMon)) &&
+    (!filters.category || filters.category === item.maDanhMuc) &&
+    (!filters.size || item.sizes.some(size => size.maSize === filters.size)) &&
+    (!filters.status || filters.status === item.trangThaiKinhDoanh));
+  const { visible, bar, reveal } = usePagination(filtered, JSON.stringify(filters));
+  const selected = data.items.find(item => item.maMon === selectedCode);
+  const editing = selected?.sizes.find(size => size.maSize === editCode);
   const allowedSizes = selected?.loaiMon === 'Topping' ? toppingSizeCodes : regularSizeCodes;
-  const availableSizes = selected
-    ? allowedSizes.filter((code) => !selected.sizes.some((size) => size.maSize === code))
-    : [];
+  const availableSizes = allowedSizes.filter(code => !selected?.sizes.some(size => size.maSize === code));
   const locked = busy || loading || Boolean(loadError);
 
-  function clearInvalidSizeFeedback() {
-    setFeedback((current) => current?.invalidSize ? null : current);
+  function clearPanelFeedback() {
+    setFeedback(current => current?.panel ? null : current);
   }
 
   function selectItem(code) {
-    clearInvalidSizeFeedback();
+    clearPanelFeedback();
     setSelectedCode(code);
     setEditCode(null);
+    setTab('sizes');
   }
 
-  async function run(action, message, { addingSize = false } = {}) {
+  function updateFilter(key, value) {
+    setFilters(current => ({ ...current, [key]: value }));
+  }
+
+  async function run(action, message, addingSize = false) {
     if (locked) return false;
     setBusy(true);
     setFeedback(null);
     try {
       await action();
-      setFeedback({ message });
+      setFeedback({ message, panel: true });
       return true;
     } catch (error) {
-      const code = error.code ? ` (${error.code})` : '';
       setFeedback({
-        message: `${error.message}${code}`,
-        error: true,
-        invalidSize: addingSize && String(error.code) === '51213',
+        message: error.code != null ? `${error.message} (${error.code})` : error.message,
+        error: true, panel: true, invalidSize: addingSize && String(error.code) === '51213',
       });
       return false;
     } finally {
@@ -97,14 +136,25 @@ export default function TriggerMonPage() {
     }
   }
 
-  async function createItem(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
+  async function createItem(fields) {
+    if (locked) return;
+    setBusy(true);
+    setFeedback(null);
+    setCreateError(null);
     const code = fields.maMon.trim();
-    if (await run(() => triggerMonApi.create({ ...fields, maMon: code }), `Đã thêm món ${code}.`)) {
-      selectItem(code);
-      form.reset();
+    try {
+      const created = await triggerMonApi.create({ ...fields, maMon: code, soLuongTon: parseStock(fields.soLuongTon) });
+      const savedCode = created?.MaMon ?? code;
+      const items = await load();
+      setFilters(defaultFilters);
+      reveal(items?.findIndex(item => item.maMon === savedCode) ?? -1, JSON.stringify(defaultFilters));
+      selectItem(savedCode);
+      setCreateOpen(false);
+      setFeedback({ message: `Đã thêm món ${savedCode}.` });
+    } catch (error) {
+      setCreateError(error);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -114,14 +164,13 @@ export default function TriggerMonPage() {
     const fields = new FormData(form);
     const code = editing?.maSize ?? fields.get('maSize');
     const payload = {
-      giaBan: Number(fields.get('giaBan')),
-      trangThaiSize: fields.get('trangThaiSize'),
+      giaBan: Number(fields.get('giaBan')), trangThaiSize: fields.get('trangThaiSize'),
+      soLuongTon: parseStock(fields.get('soLuongTon')),
     };
-    const action = editing
-      ? () => triggerMonApi.setSize(selected.maMon, code, payload)
+    const action = editing ? () => triggerMonApi.setSize(selected.maMon, code, payload)
       : () => triggerMonApi.addSize(selected.maMon, { ...payload, maSize: code });
     const verb = editing ? 'cập nhật' : 'thêm';
-    if (await run(action, `Đã ${verb} size ${code} của ${selected.maMon}.`, { addingSize: !editing })) {
+    if (await run(action, `Đã ${verb} size ${code} của ${selected.maMon}.`, !editing)) {
       setEditCode(null);
       form.reset();
     }
@@ -129,169 +178,178 @@ export default function TriggerMonPage() {
 
   async function deleteSize(code) {
     if (!window.confirm(`Xóa size ${code} của món ${selected.maMon}?`)) return;
-    if (await run(() => triggerMonApi.deleteSize(selected.maMon, code), `Đã xóa size ${code} của ${selected.maMon}.`)) {
-      setEditCode(null);
-    }
+    if (await run(() => triggerMonApi.deleteSize(selected.maMon, code), `Đã xóa size ${code} của ${selected.maMon}.`)) setEditCode(null);
   }
 
   function changeStatus() {
-    const status = selected.trangThaiKinhDoanh === 'DangBan' ? 'NgungBan' : 'DangBan';
-    run(
-      () => triggerMonApi.setStatus(selected.maMon, status),
-      `Đã ${status === 'DangBan' ? 'bật bán' : 'ngừng bán'} món ${selected.maMon}.`,
-    );
+    const selling = selected.trangThaiKinhDoanh !== 'DangBan';
+    run(() => triggerMonApi.setStatus(selected.maMon, selling ? 'DangBan' : 'NgungBan'),
+      `Đã ${selling ? 'bật bán' : 'ngừng bán'} món ${selected.maMon}.`);
+  }
+
+  function exportResults() {
+    exportCsv('mon-va-size.csv', itemColumns, filtered.map(item => ({
+      ...item, typeLabel: types[item.loaiMon], priceLabel: priceLabel(item.sizes), statusLabel: statuses[item.trangThaiKinhDoanh],
+    })));
+  }
+
+  function message(entry, id) {
+    return <p id={id} className={`kv-alert${entry.error ? ' kv-error' : ''}`} role={entry.error ? 'alert' : 'status'}>{entry.message}</p>;
   }
 
   return (
-    <section className="trigger-mon" aria-labelledby={titleId}>
-      <header className="trigger-mon-heading">
+    <section className="kv-shell" aria-labelledby={titleId}>
+      <header className="kv-page-head">
         <h1 id={titleId}>Quản lý món và size</h1>
-        <button type="button" onClick={load} disabled={loading || busy}>Tải lại</button>
+        <p>Quản lý thực đơn, giá bán và trạng thái theo từng size.</p>
       </header>
+      <div className="kv-split">
+        <FilterSidebar label="Bộ lọc món">
+          <fieldset>
+            <legend>Loại thực đơn</legend>
+            {Object.entries(types).map(([code, label]) => (
+              <label className="kv-check" key={code}>
+                <input type="checkbox" checked={filters.types.includes(code)} onChange={event => updateFilter('types',
+                  event.target.checked ? [...filters.types, code] : filters.types.filter(type => type !== code))} />{label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="kv-field">Nhóm món
+            <select value={filters.category} onChange={event => updateFilter('category', event.target.value)}>
+              <option value="">Tất cả nhóm món</option>
+              {data.categories.map(row => <option key={row.maDanhMuc} value={row.maDanhMuc}>{row.tenDanhMuc}</option>)}
+            </select>
+          </label>
+          <a className="mon-filter-link" href="/danh-muc-mon" onClick={navigate}>Quản lý danh mục</a>
+          <label className="kv-field">Thuộc tính size
+            <select value={filters.size} onChange={event => updateFilter('size', event.target.value)}>
+              <option value="">Tất cả size</option>
+              {[...regularSizeCodes, ...toppingSizeCodes].map(code => <option key={code}>{code}</option>)}
+            </select>
+          </label>
+          <fieldset>
+            <legend>Trạng thái</legend>
+            {[['', 'Tất cả'], ...Object.entries(statuses)].map(([code, label]) => (
+              <label className="kv-check" key={code}><input type="radio" name="item-status" checked={filters.status === code}
+                onChange={() => updateFilter('status', code)} />{label}</label>
+            ))}
+          </fieldset>
+          {(filters.types.length > 0 || filters.search || filters.category || filters.size || filters.status) &&
+            <ActionButton icon="close" onClick={() => setFilters(defaultFilters)}>Xóa bộ lọc</ActionButton>}
+        </FilterSidebar>
 
-      {feedback && !feedback.invalidSize && (
-        <p className={feedback.error ? 'trigger-mon-error' : 'trigger-mon-success'} role={feedback.error ? 'alert' : 'status'}>
-          {feedback.message}
-        </p>
-      )}
-      {loadError && <p className="trigger-mon-error" role="alert">Không tải được dữ liệu. {loadError}</p>}
-
-      <form onSubmit={createItem} aria-label="Thêm món">
-        <fieldset disabled={locked || data.categories.length === 0}>
-          <legend>Thêm món</legend>
-          <div className="trigger-mon-fields">
-            <label>Mã món<input name="maMon" required maxLength={30} /></label>
-            <label>Tên món<input name="tenMon" required maxLength={200} /></label>
-            <label>
-              Loại món
-              <select name="loaiMon">
-                {Object.entries(types).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
-              </select>
-            </label>
-            <label>
-              Danh mục
-              <select name="maDanhMuc" required defaultValue="">
-                <option value="" disabled>Chọn danh mục</option>
-                {data.categories.map((row) => <option key={row.maDanhMuc} value={row.maDanhMuc}>{row.tenDanhMuc}</option>)}
-              </select>
-            </label>
-            <StatusSelect name="trangThaiKinhDoanh" label="Trạng thái món" />
-            <button type="submit" className="trigger-mon-primary">Thêm món</button>
-          </div>
-          <p className="trigger-mon-note">Tạo món ở trạng thái ngừng bán. SQL Server tự tạo size S cho món thường hoặc TC cho topping.</p>
-          {!loading && !loadError && data.categories.length === 0 && (
-            <p className="trigger-mon-note">Cần có danh mục để thêm món.</p>
-          )}
-        </fieldset>
-      </form>
-
-      <section className="trigger-mon-content" aria-busy={loading || busy}>
-        <div>
-          <h2>Danh sách món</h2>
-          {loading && <p role="status">Đang tải dữ liệu…</p>}
-          {!loading && !loadError && data.items.length === 0 && <p>Chưa có món.</p>}
-          {data.items.length > 0 && (
-            <div className="trigger-mon-table" role="region" aria-label="Bảng món" tabIndex={0}>
-              <table aria-label="Danh sách món">
-                <thead>
-                  <tr><th scope="col">Mã món</th><th scope="col">Tên món</th><th scope="col">Loại</th><th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr>
-                </thead>
+        <div className="kv-main" aria-busy={loading || busy}>
+          {feedback && (!feedback.panel || !visible.some(item => item.maMon === selectedCode)) && !feedback.invalidSize && message(feedback)}
+          {loadError && <p className="kv-alert kv-error" role="alert">Không tải được dữ liệu. {loadError}</p>}
+          <div className="kv-card kv-table-card">
+            <div className="kv-toolbar">
+              <SearchField label="Theo mã hoặc tên món…" value={filters.search} onChange={value => updateFilter('search', value)} />
+              <ActionButton icon="plus" primary disabled={locked} onClick={() => { setCreateError(null); setCreateOpen(true); }}>Món mới</ActionButton>
+              <ActionButton icon="reload" disabled={loading || busy} onClick={load}>Tải lại</ActionButton>
+              <ActionButton icon="download" disabled={loading || !filtered.length} onClick={exportResults}>Xuất CSV</ActionButton>
+            </div>
+            <div className="kv-scroll" role="region" aria-label="Bảng món" tabIndex={0}>
+              <table className="kv-table mon-table" aria-label="Danh sách món">
+                <thead><tr><th scope="col" className="mon-expand-column"><span className="mon-sr-only">Chi tiết</span></th>
+                  {itemColumns.map(([key, label]) => <th scope="col" key={key}>{label}</th>)}
+                </tr></thead>
                 <tbody>
-                  {data.items.map((item) => (
-                    <tr key={item.maMon} className={item.maMon === selectedCode ? 'trigger-mon-selected' : undefined}>
-                      <th scope="row">{item.maMon}</th>
-                      <td>{item.tenMon}<small>{item.tenDanhMuc}</small></td>
-                      <td>{types[item.loaiMon]}</td>
-                      <td>
-                        <StatusBadge active={item.trangThaiKinhDoanh === 'DangBan'} inactiveWarning>
-                          {statuses[item.trangThaiKinhDoanh]}
-                        </StatusBadge>
-                      </td>
-                      <td>
-                        <button type="button" disabled={busy} aria-pressed={item.maMon === selectedCode} aria-label={`Xem size món ${item.maMon}`} onClick={() => selectItem(item.maMon)}>
-                          Xem size
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {visible.map(item => {
+                    const open = item.maMon === selectedCode;
+                    const toggle = () => { if (!busy) selectItem(open ? null : item.maMon); };
+                    return (
+                      <Fragment key={item.maMon}>
+                        <tr className={open ? 'mon-row mon-open' : 'mon-row'} onClick={toggle}>
+                          <td><button type="button" className="kv-btn kv-icon-button" aria-label={`Xem size món ${item.maMon}`} aria-expanded={open}
+                            aria-controls={open ? detailId : undefined} disabled={busy}
+                            onClick={event => { event.stopPropagation(); toggle(); }}><Icon name={open ? 'down' : 'right'} /></button></td>
+                          <td><code className="kv-code">{item.maMon}</code></td>
+                          <th scope="row">{item.tenMon}</th>
+                          <td>{item.tenDanhMuc}</td>
+                          <td><span className="kv-tag">{types[item.loaiMon]}</span></td>
+                          <td className="mon-price">{priceLabel(item.sizes)}</td>
+                          <td><ItemStatus value={item.trangThaiKinhDoanh} /></td>
+                        </tr>
+                        {open && (
+                          <tr className="mon-expanded"><td colSpan={7}>
+                            <section className="mon-detail" id={detailId} aria-label={`Chi tiết ${item.tenMon}`}>
+                              <div className="mon-detail-head">
+                                <h2>{item.tenMon}</h2>
+                                <div className="mon-tab-strip" role="group" aria-label="Nội dung chi tiết">
+                                  <button type="button" aria-pressed={tab === 'sizes'} onClick={() => setTab('sizes')}>Size &amp; Giá bán</button>
+                                  <button type="button" aria-pressed={tab === 'info'} onClick={() => setTab('info')}>Thông tin món</button>
+                                </div>
+                              </div>
+                              {feedback?.panel && !feedback.invalidSize && message(feedback)}
+                              {tab === 'info' ? <Info item={item} /> : (
+                                <>
+                                  {item.sizes.length ? (
+                                    <div className="kv-scroll" tabIndex={0} role="region" aria-label="Bảng size">
+                                      <table className="kv-table mon-size-table" aria-label={`Danh sách size của ${item.maMon}`}>
+                                        <thead><tr>{['Size', 'Giá bán', 'Tồn (phần)', 'Trạng thái', 'Thao tác'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+                                        <tbody>
+                                          {item.sizes.map(size => (
+                                            <tr key={size.maSize}>
+                                              <th scope="row">{size.maSize}</th><td>{priceInDong.format(size.giaBan)}</td>
+                                              <td>{size.soLuongTon != null ? portions.format(size.soLuongTon) : size.soPhanCoTheLam != null
+                                                ? <>{portions.format(BigInt(size.soPhanCoTheLam))}<small className="kv-muted"> · Ước tính</small></> : 'Chưa xác định'}</td>
+                                              <td><ItemStatus value={size.trangThaiSize} /></td><td><div className="kv-row-actions">
+                                                <ActionButton icon="edit" aria-label={`Sửa size ${size.maSize}`} disabled={locked} onClick={() => { clearPanelFeedback(); setEditCode(size.maSize); }}>Sửa</ActionButton>
+                                                <button type="button" className="kv-btn kv-danger" aria-label={`Xóa size ${size.maSize}`} disabled={locked} onClick={() => deleteSize(size.maSize)}><Icon name="delete" />Xóa</button>
+                                              </div></td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  ) : <p className="kv-muted">Món chưa có size.</p>}
+                                  <p className="kv-muted">Để trống số tồn để hệ thống ước tính riêng cho từng size theo công thức và nguyên liệu.</p>
+                                  {(editing || availableSizes.length > 0) && (
+                                    <form key={editing?.maSize ?? 'new'} onSubmit={saveSize} aria-label={editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}>
+                                      <fieldset className="kv-fields mon-edit-fields" disabled={locked}>
+                                        <legend>{editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}</legend>
+                                        {!editing && <label className="kv-field">Size
+                                          <select name="maSize" aria-invalid={feedback?.invalidSize || undefined}
+                                            aria-describedby={feedback?.invalidSize ? sizeErrorId : undefined} onChange={clearPanelFeedback}>
+                                            {availableSizes.map(code => <option key={code}>{code}</option>)}
+                                          </select>
+                                        </label>}
+                                        <label className="kv-field">Giá bán (đồng)<input name="giaBan" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" defaultValue={editing?.giaBan ?? 0} required /></label>
+                                        <label className="kv-field">Trạng thái size
+                                          <select name="trangThaiSize" defaultValue={editing?.trangThaiSize ?? 'NgungBan'}>
+                                            {Object.entries(statuses).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
+                                          </select>
+                                        </label>
+                                        <StockInput value={editing?.soLuongTon} />
+                                        <button type="submit" className="kv-btn kv-primary">{editing ? 'Lưu size' : 'Thêm size'}</button>
+                                        {editing && <ActionButton onClick={() => { clearPanelFeedback(); setEditCode(null); }}>Bỏ qua</ActionButton>}
+                                      </fieldset>
+                                      {feedback?.invalidSize && message(feedback, sizeErrorId)}
+                                    </form>
+                                  )}
+                                </>
+                              )}
+                              <footer className="mon-detail-footer">
+                                <ActionButton icon="power" primary disabled={locked} onClick={changeStatus}>
+                                  {item.trangThaiKinhDoanh === 'DangBan' ? 'Ngừng bán món' : 'Bật bán món'}
+                                </ActionButton>
+                              </footer>
+                            </section>
+                          </td></tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          )}
+            {!visible.length && <p className="kv-empty" role="status">{loading ? 'Đang tải thực đơn…' : loadError ? 'Tải lại để xem thực đơn.' : data.items.length ? 'Không có món phù hợp.' : 'Chưa có món.'}</p>}
+            <PaginationBar {...bar} />
+          </div>
         </div>
-
-        <div>
-          <h2>{selected ? `Size của ${selected.tenMon}` : 'Size của món'}</h2>
-          {selected ? (
-            <>
-              <div className="trigger-mon-heading trigger-mon-meta">
-                <span>{selected.maMon} · {statuses[selected.trangThaiKinhDoanh]}</span>
-                <button type="button" className="trigger-mon-primary" disabled={locked} onClick={changeStatus}>
-                  {selected.trangThaiKinhDoanh === 'DangBan' ? 'Ngừng bán món' : 'Bật bán món'}
-                </button>
-              </div>
-              {selected.sizes.length === 0 ? <p>Món chưa có size.</p> : (
-                <div className="trigger-mon-table" role="region" aria-label="Bảng size" tabIndex={0}>
-                  <table aria-label={`Danh sách size của ${selected.maMon}`}>
-                    <thead>
-                      <tr><th scope="col">Size</th><th scope="col">Giá bán</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
-                    </thead>
-                    <tbody>
-                      {selected.sizes.map((size) => (
-                        <tr key={size.maSize}>
-                          <th scope="row">{size.maSize}</th>
-                          <td>{priceInDong.format(size.giaBan)}</td>
-                          <td>
-                            <StatusBadge active={size.trangThaiSize === 'DangBan'} inactiveWarning>
-                              {statuses[size.trangThaiSize]}
-                            </StatusBadge>
-                          </td>
-                          <td className="trigger-mon-actions">
-                            <button type="button" aria-label={`Sửa size ${size.maSize}`} disabled={locked} onClick={() => {
-                              clearInvalidSizeFeedback();
-                              setEditCode(size.maSize);
-                            }}>Sửa</button>
-                            <button type="button" className="trigger-mon-delete" aria-label={`Xóa size ${size.maSize}`} disabled={locked} onClick={() => deleteSize(size.maSize)}>Xóa</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {(editing || availableSizes.length > 0) && (
-                <form key={`${selected.maMon}:${editing?.maSize ?? 'new'}`} className="trigger-mon-size-form" onSubmit={saveSize} aria-label={editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}>
-                  <fieldset disabled={locked}>
-                    <legend>{editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}</legend>
-                    <div className="trigger-mon-fields">
-                      {!editing && (
-                        <label>
-                          Size
-                          <select
-                            name="maSize"
-                            aria-invalid={feedback?.invalidSize || undefined}
-                            aria-describedby={feedback?.invalidSize ? sizeErrorId : undefined}
-                            onChange={clearInvalidSizeFeedback}
-                          >
-                            {availableSizes.map((code) => <option key={code}>{code}</option>)}
-                          </select>
-                        </label>
-                      )}
-                      <label>Giá bán (đồng)<input name="giaBan" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" defaultValue={editing?.giaBan ?? 0} required /></label>
-                      <StatusSelect name="trangThaiSize" label="Trạng thái size" value={editing?.trangThaiSize} />
-                      <button type="submit" className="trigger-mon-primary">{editing ? 'Lưu size' : 'Thêm size'}</button>
-                      {editing && <button type="button" onClick={() => setEditCode(null)}>Hủy</button>}
-                    </div>
-                    {!editing && feedback?.invalidSize && (
-                      <p id={sizeErrorId} className="trigger-mon-error" role="alert">{feedback.message}</p>
-                    )}
-                  </fieldset>
-                </form>
-              )}
-            </>
-          ) : <p>Chọn một món để xem và chỉnh sửa size.</p>}
-        </div>
-      </section>
+      </div>
+      {createOpen && <MonCreateDialog types={types} statuses={statuses} categories={data.categories}
+        busy={busy} error={createError} onSave={createItem} onCancel={() => setCreateOpen(false)} />}
     </section>
   );
 }
