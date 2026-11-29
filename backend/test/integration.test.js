@@ -258,6 +258,8 @@ async function testAssignments(t, request, shift) {
       const options = (await request('GET', path, 200)).data;
       assert.deepEqual(options.staff.map(row => row.MaNV), ['NV01']);
       assert.ok(options.tables.some(row => row.MaBan === 'B02'));
+      assert.ok(!options.tables.some(row => row.MaBan === 'B03'));
+      assert.equal((await request('POST', path, 409, third)).code, 51406);
 
       await request('POST', path, 409, { ...first, maNV: 'NV02' });
       await request('POST', path, 201, first);
@@ -268,7 +270,7 @@ async function testAssignments(t, request, shift) {
       assert.deepEqual(changed.map(row => [row.MaNV, row.MaBan]), [['NV01', 'B02']]);
 
       await request('POST', path, 201, first);
-      assert.equal((await request('POST', path, 409, third)).code, 51405);
+      assert.equal((await request('PUT', path + '/NV01/B01', 409, third)).code, 51406);
       const { data } = await request('GET', reportUrl, 200);
       const summary = data.find(row => row.MaCa === shift);
       assert.equal(summary.SoNhanVienPhucVu, 1);
@@ -311,8 +313,10 @@ async function testCreateShift(t, request) {
 async function testCreateStaff(t, request, code) {
   await t.test('Thêm nhân viên phục vụ, giữ tên tiếng Việt và chặn trùng mã', async () => {
     const url = reportPath + '/nhan-vien-phuc-vu';
-    const person = { maNV: code.toLowerCase(), hoTen: 'Nhân viên kiểm thử', ngayVaoLam: '2026-11-01', soBanToiDa: 2 };
+    const contact = { loai: 'Email', giaTri: code.toLowerCase() + '@example.test' };
+    const person = { maNV: code.toLowerCase(), hoTen: 'Nhân viên kiểm thử', ngayVaoLam: '2026-11-01', soBanToiDa: 2, lienHe: contact };
     await request('POST', url, 400, { ...person, soBanToiDa: -1 });
+    assert.equal((await request('POST', url, 400, { ...person, lienHe: undefined })).code, 'INVALID_STAFF_CONTACT');
     const added = await request('POST', url, 201, person);
     try {
       assert.deepEqual(added.data, { MaNV: code, HoTen: person.hoTen });
@@ -320,8 +324,12 @@ async function testCreateStaff(t, request, code) {
       assert.equal((await request('POST', url, 409, { ...person, maNV: code })).code, 'STAFF_CODE_EXISTS');
       assert.deepEqual(await query('SELECT SoBanPhuTrachToiDa FROM dbo.PHUC_VU WHERE MaNV=@code', { code }),
         [{ SoBanPhuTrachToiDa: 2 }]);
+      assert.deepEqual(await query('SELECT Loai, GiaTri FROM dbo.LIEN_HE_NHAN_VIEN WHERE MaNV=@code', { code }),
+        [{ Loai: contact.loai, GiaTri: contact.giaTri }]);
+      assert.equal((await request('POST', url, 409, { ...person, maNV: code + '_2' })).code, 'STAFF_CONTACT_EXISTS');
+      assert.deepEqual(await query('SELECT MaNV FROM dbo.NHAN_VIEN WHERE MaNV=@code', { code: code + '_2' }), []);
     } finally {
-      await query('SET XACT_ABORT ON; BEGIN TRAN; DELETE dbo.PHUC_VU WHERE MaNV=@code; DELETE dbo.NHAN_VIEN WHERE MaNV=@code; COMMIT;', { code });
+      await query('SET XACT_ABORT ON; BEGIN TRAN; DELETE dbo.LIEN_HE_NHAN_VIEN WHERE MaNV=@code; DELETE dbo.PHUC_VU WHERE MaNV=@code; DELETE dbo.NHAN_VIEN WHERE MaNV=@code; COMMIT;', { code });
     }
   });
 }

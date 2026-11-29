@@ -873,6 +873,22 @@ BEGIN
         THROW 51403,N'Không xóa/sửa phân công đã làm căn cứ giao dịch.',1;
 END;
 GO
+CREATE OR ALTER TRIGGER dbo.trg_PhanCong_BanHoatDong
+ON dbo.PHAN_CONG AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i
+        JOIN dbo.BAN b WITH (UPDLOCK, HOLDLOCK) ON b.MaBan = i.MaBan
+        WHERE b.TrangThaiHoatDong = 'TamNgung'
+          AND NOT EXISTS (
+              SELECT 1 FROM deleted d WHERE d.MaNV = i.MaNV AND d.MaBan = i.MaBan AND d.MaCa = i.MaCa
+          )
+    )
+        THROW 51406, N'Bàn tạm ngưng không thể nhận phân công mới.', 1;
+END;
+GO
 CREATE OR ALTER TRIGGER dbo.trg_N1_CongThuc_PhienBan
 ON dbo.CONG_THUC AFTER INSERT, UPDATE, DELETE
 AS
@@ -1880,7 +1896,9 @@ INSERT dbo.LAM_VIEC(MaNV,MaCa) VALUES(''NV01'',''N2_TIEP'');';
 EXEC dbo.usp_FIX_Test N'N2-Sửa giờ ca phải kiểm lại lịch',N'
 INSERT dbo.LAM_VIEC(MaNV,MaCa) VALUES(''NV01'',''CA_1311_CHIEU'');
 UPDATE dbo.CA_LAM SET GioBatDau=''11:00'' WHERE MaCa=''CA_1311_CHIEU'';',51402;
-EXEC dbo.usp_FIX_Test N'N2-Vượt số bàn trong ca',N'INSERT dbo.PHAN_CONG(MaNV,MaBan,MaCa) VALUES(''NV01'',''B03'',''CA_1311_SANG'');',51405;
+EXEC dbo.usp_FIX_Test N'N2-Vượt số bàn trong ca',N'UPDATE dbo.BAN SET TrangThaiHoatDong=''HoatDong'' WHERE MaBan=''B03'';
+INSERT dbo.PHAN_CONG(MaNV,MaBan,MaCa) VALUES(''NV01'',''B03'',''CA_1311_SANG'');',51405;
+EXEC dbo.usp_FIX_Test N'Không phân công mới bàn tạm ngưng',N'INSERT dbo.PHAN_CONG(MaNV,MaBan,MaCa) VALUES(''NV01'',''B03'',''CA_1411'');',51406;
 EXEC dbo.usp_FIX_Test N'N2-Phiếu đã ghi sổ bất biến',N'UPDATE dbo.PHIEU_KHO SET TrangThaiPhieu=''DaHuy'',ThoiDiemGhiSo=NULL WHERE MaPhieuKho=''PK_MO_SO'';',51422;
 EXEC dbo.usp_FIX_Test N'N2-Chi tiết phiếu đã ghi sổ bất biến',N'UPDATE dbo.CHI_TIET_PHIEU_KHO SET BienDongSoLuong=11 WHERE MaPhieuKho=''PK_MO_SO'' AND MaHangHoa=''HH_KIEMTHU'';',51420;
 EXEC dbo.usp_FIX_Test N'N2-Phiếu xuất sai dấu',N'

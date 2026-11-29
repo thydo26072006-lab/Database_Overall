@@ -161,7 +161,7 @@ function DayEditor({day,person,data,onClose,onChanged}){
         onClick={()=>task(()=>send(shift+'/phan-cong',{...values,maBan:row.MaBan},'DELETE'))}>Gỡ bàn</ActionButton></li>)}</ul>
         <form className="kv-toolbar" onSubmit={e=>{e.preventDefault();const payload={...values,...dataOf(e.currentTarget)};task(()=>send(shift+'/phan-cong',payload));}}>
           <label className="kv-field">Bàn phụ trách<select name="maBan" required defaultValue="" disabled={busy}>
-            <option value="" disabled>Chọn bàn</option>{data.tables.filter(t=>!tables.some(b=>b.MaBan===t.MaBan)).map(t=><option value={t.MaBan} key={t.MaBan}>{t.TenBan}</option>)}
+            <option value="" disabled>Chọn bàn</option>{data.tables.filter(t=>t.TrangThaiHoatDong==='HoatDong' && !tables.some(b=>b.MaBan===t.MaBan)).map(t=><option value={t.MaBan} key={t.MaBan}>{t.TenBan}</option>)}
           </select></label><button className="kv-btn kv-primary" type="submit" disabled={busy}>Phân công bàn</button>
         </form></>}
     </>:<p>Ngày này chưa có ca làm. Hãy tạo ca để xếp lịch.</p>}

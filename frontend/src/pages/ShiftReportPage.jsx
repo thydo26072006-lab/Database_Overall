@@ -92,7 +92,7 @@ function AssignmentPanel({ row, details, busy, error, message, onSave, onClose, 
                 </select>
               </label>
               <label className="kv-field">Bàn
-                <select name="maBan" defaultValue={editing?.MaBan ?? ''} required disabled={busy}>
+                <select name="maBan" key={editing?.MaBan ?? 'new'} defaultValue={editing?.TrangThaiHoatDong === 'TamNgung' ? '' : editing?.MaBan ?? ''} required disabled={busy}>
                   <option value="" disabled>Chọn bàn</option>
                   {details.tables.map(table => <option key={table.MaBan} value={table.MaBan}>{table.TenBan} ({table.MaBan})</option>)}
                 </select>
@@ -113,6 +113,7 @@ function NewShiftPanel({ staff, error, busy, date, onSave, onAddStaff, onClose }
   const shiftForm = useRef(null);
   const [selectedStaff, setSelectedStaff] = useState('');
   const [hireDate, setHireDate] = useState(null);
+  const [contactType, setContactType] = useState('SDT');
   const [addedStaff, setAddedStaff] = useState(null);
 
   useEffect(() => {
@@ -121,8 +122,9 @@ function NewShiftPanel({ staff, error, busy, date, onSave, onAddStaff, onClose }
 
   async function addStaff(event) {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    const person = await onAddStaff({ ...values, soBanToiDa: values.soBanToiDa === '' ? null : Number(values.soBanToiDa) });
+    const { giaTri, soBanToiDa, ...values } = Object.fromEntries(new FormData(event.currentTarget));
+    const person = await onAddStaff({ ...values, soBanToiDa: soBanToiDa === '' ? null : Number(soBanToiDa),
+      lienHe: { loai: contactType, giaTri: contactType === 'Email' ? giaTri.trim().toLowerCase() : giaTri.trim() } });
     if (person) {
       setSelectedStaff(person.MaNV);
       setAddedStaff(person);
@@ -155,7 +157,7 @@ function NewShiftPanel({ staff, error, busy, date, onSave, onAddStaff, onClose }
           </label>
           <button type="submit" className="kv-btn kv-primary" disabled={busy || staff.length === 0 || hireDate !== null}>Tạo ca và phân công</button>
           <button type="button" className="kv-btn" disabled={busy} aria-expanded={hireDate !== null}
-            onClick={() => { setAddedStaff(null); setHireDate(shiftForm.current.elements.ngayLam.value); }}>Thêm nhân viên</button>
+            onClick={() => { setAddedStaff(null); setContactType('SDT'); setHireDate(shiftForm.current.elements.ngayLam.value); }}>Thêm nhân viên</button>
         </form>
       )}
       {staff?.length === 0 && <p className="kv-alert">Chưa có nhân viên phục vụ. Hãy thêm nhân viên để xếp ca.</p>}
@@ -165,6 +167,14 @@ function NewShiftPanel({ staff, error, busy, date, onSave, onAddStaff, onClose }
           <label className="kv-field">Mã nhân viên<input name="maNV" placeholder="NV03" maxLength={30} required disabled={busy} /></label>
           <label className="kv-field">Họ và tên<input name="hoTen" maxLength={200} required disabled={busy} /></label>
           <label className="kv-field">Ngày vào làm<input name="ngayVaoLam" type="date" defaultValue={hireDate} required disabled={busy} /></label>
+          <label className="kv-field">Loại liên hệ<select value={contactType} onChange={event => setContactType(event.target.value)} disabled={busy}>
+            <option value="SDT">Số điện thoại</option><option value="Email">Email</option>
+          </select></label>
+          <label className="kv-field">{contactType === 'Email' ? 'Email' : 'Số điện thoại'}
+            <input key={contactType} name="giaTri" type={contactType === 'Email' ? 'email' : 'tel'}
+              maxLength={contactType === 'Email' ? 254 : 20} pattern={contactType === 'SDT' ? '\\+?[0-9]{8,19}' : undefined}
+              required disabled={busy} />
+          </label>
           <label className="kv-field">Số bàn tối đa mỗi ca
             <input name="soBanToiDa" type="number" min="0" max="2147483647" step="1" placeholder="Không giới hạn" disabled={busy} />
           </label>

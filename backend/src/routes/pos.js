@@ -87,6 +87,7 @@ export function createPosRouter(query){
       DECLARE @stamp datetime2(0)=COALESCE(CONVERT(datetime2(0),@time,126),${vnNow});
       SELECT p.MaNV,n.HoTen,p.MaCa,CONVERT(varchar(5),c.GioBatDau,108) GioBatDau,CONVERT(varchar(5),c.GioKetThuc,108) GioKetThuc
       FROM dbo.PHAN_CONG p JOIN dbo.CA_LAM c ON c.MaCa=p.MaCa JOIN dbo.NHAN_VIEN n ON n.MaNV=p.MaNV
+      JOIN dbo.BAN b ON b.MaBan=p.MaBan AND b.TrangThaiHoatDong='HoatDong'
       WHERE p.MaBan=@maBan AND c.NgayLam=CONVERT(date,@stamp) AND CONVERT(time(0),@stamp)>=c.GioBatDau
         AND CONVERT(time(0),@stamp)<c.GioKetThuc AND n.TrangThaiLamViec='DangLam' ORDER BY n.HoTen,p.MaNV
     `,{maBan,time:stamp});
@@ -102,7 +103,8 @@ export function createPosRouter(query){
       DECLARE @today date=CONVERT(date,@stamp), @hour time(0)=CONVERT(time(0),@stamp), @active varchar(30);
       IF NOT EXISTS(SELECT 1 FROM dbo.PHUC_VU p JOIN dbo.NHAN_VIEN n ON n.MaNV=p.MaNV
         WHERE p.MaNV=@maNV AND n.TrangThaiLamViec='DangLam') THROW 51404,N'Chọn nhân viên phục vụ đang làm.',1;
-      IF NOT EXISTS(SELECT 1 FROM dbo.BAN WHERE MaBan=@maBan AND TrangThaiHoatDong='HoatDong') THROW 51453,N'Bàn chưa hoạt động.',1;
+      IF NOT EXISTS(SELECT 1 FROM dbo.BAN WHERE MaBan=@maBan AND TrangThaiHoatDong='HoatDong')
+        THROW 51406,N'Bàn không hoạt động, không thể nhận phân công mới.',1;
       SELECT @active=c.MaCa FROM dbo.LAM_VIEC l JOIN dbo.CA_LAM c ON c.MaCa=l.MaCa
         WHERE l.MaNV=@maNV AND c.NgayLam=@today AND @hour>=c.GioBatDau AND @hour<c.GioKetThuc;
       IF @active IS NULL

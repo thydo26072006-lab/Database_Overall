@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { atomic,date,error,id,integer,invalid,time } from '../utils/level2-http.js';
+import { atomic,date,error,id,integer,invalid,time,validStaffContact } from '../utils/level2-http.js';
 
 const roles=['phucVu','thuNgan','quanLy'];
 const missing=(res)=>error(res,404,'NOT_FOUND','Không tìm thấy dữ liệu.');
@@ -34,9 +34,7 @@ export function createEmployeeRouter(query){
       ||roles.some(x=>typeof b[x]!=='boolean')||!roles.some(x=>b[x])
       ||[duocLapPhieuKho,duocDuyetKho,duocHuyHoaDon].some(x=>typeof x!=='boolean')
       ||!Array.isArray(lienHe)||lienHe.length<1||lienHe.length>20)return invalid(res);
-    if(lienHe.some(c=>!c || typeof c.giaTri!=='string'||c.giaTri.trim()!==c.giaTri||
-      !(c.loai==='Email'&&c.giaTri.length<=254&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.giaTri)&&c.giaTri===c.giaTri.toLowerCase()
-        ||c.loai==='SDT'&&/^\+?\d{8,19}$/.test(c.giaTri)))) return invalid(res,'Nhập ít nhất một số điện thoại hoặc email chữ thường hợp lệ.');
+    if(lienHe.some(contact=>!validStaffContact(contact))) return invalid(res,'Nhập ít nhất một số điện thoại hoặc email chữ thường hợp lệ.');
     const [row]=await query(atomic(`
       ${edit?`
         UPDATE dbo.NHAN_VIEN SET HoTen=@hoTen,NgayVaoLam=@ngayVaoLam,NgayNghiViec=@ngayNghiViec,TrangThaiLamViec=@trangThai,

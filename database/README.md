@@ -18,6 +18,8 @@ Script in tên CSDL mới có dạng `BTL2_P3_DEMO_<hậu tố>`. Thêm `-Databa
 
 Chạy [Them_So_Luong_Ton_Size.sql](Them_So_Luong_Ton_Size.sql) trong CSDL ứng dụng trước khi khởi động backend mới. Script có thể chạy lại và giữ dữ liệu hiện có.
 
+Chạy [Chan_Phan_Cong_Ban_Tam_Ngung.sql](Chan_Phan_Cong_Ban_Tam_Ngung.sql) trên CSDL ứng dụng đã tạo trước lần cập nhật này. Trigger chặn tạo hoặc chuyển phân công mới sang bàn tạm ngưng, đồng thời giữ các phân công đã lưu. Script khởi tạo CSDL mới đã bao gồm trigger.
+
 ## Dựng lại dữ liệu demo trước buổi trình bày
 
 Chạy lại lệnh khởi tạo để tạo một CSDL mới. Dừng backend, đặt lại `DB_NAME` theo kết quả rồi khởi động lại. CSDL của phiên trước vẫn sẵn sàng nếu cần chuyển lại.

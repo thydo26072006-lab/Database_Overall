@@ -1,5 +1,12 @@
 export const id = value => typeof value === 'string' && /^[-A-Za-z0-9_]{1,30}$/.test(value);
 export const integer = (value,min=0,max=2147483647) => Number.isInteger(value) && value >= min && value <= max;
+export function validStaffContact(contact) {
+  const { loai, giaTri } = contact ?? {};
+  if (typeof giaTri !== 'string') return false;
+  if (loai === 'SDT') return /^\+?\d{8,19}$/.test(giaTri);
+  return loai === 'Email' && giaTri.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(giaTri) &&
+    giaTri === giaTri.toLowerCase();
+}
 export const vnNow = "CONVERT(datetime2(0),SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'SE Asia Standard Time')";
 export const error = (res,status,code,message) => res.status(status).json({error:{code,message}});
 export const invalid = (res,message='Kiểm tra lại dữ liệu đã nhập.') => error(res,400,'INVALID_INPUT',message);

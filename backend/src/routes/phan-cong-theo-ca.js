@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { validStaffContact } from '../utils/level2-http.js';
 
 function parseDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) {
@@ -62,13 +63,16 @@ export function createShiftReportRouter(getPool, sql) {
   });
 
   router.post('/nhan-vien-phuc-vu', async (req, res) => {
-    const { maNV: rawCode, hoTen: rawName, ngayVaoLam, soBanToiDa = null } = req.body ?? {};
+    const { maNV: rawCode, hoTen: rawName, ngayVaoLam, soBanToiDa = null, lienHe } = req.body ?? {};
     const maNV = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
     const hoTen = typeof rawName === 'string' ? rawName.trim() : '';
     const date = parseDate(ngayVaoLam);
     if (!/^[A-Z0-9_-]{1,30}$/.test(maNV) || !hoTen || hoTen.length > 200 || !date ||
         (soBanToiDa !== null && (!Number.isInteger(soBanToiDa) || soBanToiDa < 0 || soBanToiDa > 2147483647))) {
       return assignmentError(res, 400, 'INVALID_STAFF', 'Nhập mã nhân viên, họ tên và ngày vào làm hợp lệ. Số bàn tối đa phải là số nguyên không âm.');
+    }
+    if (!validStaffContact(lienHe)) {
+      return assignmentError(res, 400, 'INVALID_STAFF_CONTACT', 'Nhập một số điện thoại hoặc email hợp lệ.');
     }
 
     try {
@@ -77,13 +81,18 @@ export function createShiftReportRouter(getPool, sql) {
         .input('maNV', sql.VarChar(30), maNV)
         .input('hoTen', sql.NVarChar(200), hoTen)
         .input('ngayVaoLam', sql.Date, date)
-        .input('soBanToiDa', sql.Int, soBanToiDa).query(`
+        .input('soBanToiDa', sql.Int, soBanToiDa)
+        .input('loai', sql.VarChar(10), lienHe.loai)
+        .input('giaTri', sql.VarChar(254), lienHe.giaTri).query(`
           SET XACT_ABORT ON;
           BEGIN TRY
             BEGIN TRANSACTION;
+            IF EXISTS (SELECT 1 FROM dbo.NHAN_VIEN WITH (UPDLOCK,HOLDLOCK) WHERE MaNV=@maNV)
+              THROW 51407, N'Mã nhân viên đã tồn tại.', 1;
             INSERT dbo.NHAN_VIEN (MaNV, HoTen, TrangThaiLamViec, NgayVaoLam, DuocLapPhieuKho, LuongCoSo)
             VALUES (@maNV, @hoTen, 'DangLam', @ngayVaoLam, 0, 0);
             INSERT dbo.PHUC_VU (MaNV, SoBanPhuTrachToiDa) VALUES (@maNV, @soBanToiDa);
+            INSERT dbo.LIEN_HE_NHAN_VIEN (MaNV, Loai, GiaTri) VALUES (@maNV, @loai, @giaTri);
             COMMIT TRANSACTION;
           END TRY
           BEGIN CATCH
@@ -93,8 +102,11 @@ export function createShiftReportRouter(getPool, sql) {
         `);
       return res.status(201).json({ data: { MaNV: maNV, HoTen: hoTen } });
     } catch (error) {
-      if (error.number === 2627 || error.number === 2601) {
+      if (error.number === 51407) {
         return assignmentError(res, 409, 'STAFF_CODE_EXISTS', 'Mã nhân viên đã tồn tại. Hãy dùng mã khác.');
+      }
+      if (error.number === 2627 || error.number === 2601) {
+        return assignmentError(res, 409, 'STAFF_CONTACT_EXISTS', 'Liên hệ này đã được dùng cho một nhân viên.');
       }
       throw error;
     }
@@ -151,7 +163,7 @@ export function createShiftReportRouter(getPool, sql) {
     const pool = await getPool();
     const { recordsets } = await pool.request().input('maCa', sql.VarChar(30), maCa).query(`
       SELECT MaCa FROM dbo.CA_LAM WHERE MaCa = @maCa;
-      SELECT p.MaNV, n.HoTen, p.MaBan, b.TenBan
+      SELECT p.MaNV, n.HoTen, p.MaBan, b.TenBan, b.TrangThaiHoatDong
       FROM dbo.PHAN_CONG AS p
       JOIN dbo.NHAN_VIEN AS n ON n.MaNV = p.MaNV
       JOIN dbo.BAN AS b ON b.MaBan = p.MaBan
@@ -160,7 +172,7 @@ export function createShiftReportRouter(getPool, sql) {
       JOIN dbo.PHUC_VU AS v ON v.MaNV = l.MaNV
       JOIN dbo.NHAN_VIEN AS n ON n.MaNV = l.MaNV
       WHERE l.MaCa = @maCa AND n.TrangThaiLamViec = 'DangLam' ORDER BY n.HoTen, n.MaNV;
-      SELECT MaBan, TenBan FROM dbo.BAN ORDER BY SoThuTu, MaBan;
+      SELECT MaBan, TenBan FROM dbo.BAN WHERE TrangThaiHoatDong = 'HoatDong' ORDER BY SoThuTu, MaBan;
     `);
     const [shifts, assignments, staff, tables] = recordsets;
     if (!shifts.length) return assignmentError(res, 404, 'SHIFT_NOT_FOUND', 'Không tìm thấy ca làm.');
@@ -207,6 +219,7 @@ export function createShiftReportRouter(getPool, sql) {
         51403: 'Phân công đã dùng cho giao dịch nên không thể sửa.',
         51404: 'Không thể phân công nhân viên đã nghỉ.',
         51405: 'Phân công vượt số bàn tối đa của nhân viên trong ca.',
+        51406: 'Bàn tạm ngưng không thể nhận phân công mới.',
       };
       if (known[error.number]) return assignmentError(res, 409, error.number, known[error.number]);
       throw error;
