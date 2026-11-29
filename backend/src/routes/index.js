@@ -2,9 +2,20 @@ import { Router } from 'express';
 import { getPool as getSharedPool } from '../config/sql-server.js';
 
 const routerPaths = {
+  promotions: '/khuyen-mai',
+  employees: '/nhan-vien',
+  schedules: '/lich-ca',
+  tables: '/ban',
+  pos: '/pos',
+  inventory: '/kho',
+  customers: '/khach-hang',
+  points: '/chinh-sach-diem',
+  references: '/tham-chieu',
+  recipes: '/cong-thuc',
   danhMucMon: '/danh-muc-mon',
   triggerMon: '/trigger-mon',
   shiftReport: '/bao-cao/phan-cong-theo-ca',
+  extendedReports: '/bao-cao',
 };
 
 export function createApiRouter({ getPool = getSharedPool, routers = {} } = {}) {

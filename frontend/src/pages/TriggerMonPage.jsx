@@ -1,3 +1,5 @@
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import RecipePanel from '../components/RecipePanel.jsx';
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { triggerMonApi } from '../services/triggerMon.js';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -63,6 +65,8 @@ export default function TriggerMonPage({ navigate }) {
   const [feedback, setFeedback] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState(null);
+  const [sizeToDelete, setSizeToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
   const activeRead = useRef(null);
 
   const load = useCallback(async () => {
@@ -116,7 +120,7 @@ export default function TriggerMonPage({ navigate }) {
     setFilters(current => ({ ...current, [key]: value }));
   }
 
-  async function run(action, message, addingSize = false) {
+  async function run(action, message, { addingSize = false, onError = setFeedback } = {}) {
     if (locked) return false;
     setBusy(true);
     setFeedback(null);
@@ -125,7 +129,7 @@ export default function TriggerMonPage({ navigate }) {
       setFeedback({ message, panel: true });
       return true;
     } catch (error) {
-      setFeedback({
+      onError({
         message: error.code != null ? `${error.message} (${error.code})` : error.message,
         error: true, panel: true, invalidSize: addingSize && String(error.code) === '51213',
       });
@@ -170,15 +174,20 @@ export default function TriggerMonPage({ navigate }) {
     const action = editing ? () => triggerMonApi.setSize(selected.maMon, code, payload)
       : () => triggerMonApi.addSize(selected.maMon, { ...payload, maSize: code });
     const verb = editing ? 'cập nhật' : 'thêm';
-    if (await run(action, `Đã ${verb} size ${code} của ${selected.maMon}.`, !editing)) {
+    if (await run(action, `Đã ${verb} size ${code} của ${selected.maMon}.`, { addingSize: !editing })) {
       setEditCode(null);
       form.reset();
     }
   }
 
-  async function deleteSize(code) {
-    if (!window.confirm(`Xóa size ${code} của món ${selected.maMon}?`)) return;
-    if (await run(() => triggerMonApi.deleteSize(selected.maMon, code), `Đã xóa size ${code} của ${selected.maMon}.`)) setEditCode(null);
+  async function deleteSize() {
+    setDeleteError(null);
+    const code = sizeToDelete;
+    if (await run(() => triggerMonApi.deleteSize(selected.maMon, code), `Đã xóa size ${code} của ${selected.maMon}.`,
+      { onError: setDeleteError })) {
+      setEditCode(null);
+      setSizeToDelete(null);
+    }
   }
 
   function changeStatus() {
@@ -278,10 +287,13 @@ export default function TriggerMonPage({ navigate }) {
                                 <div className="mon-tab-strip" role="group" aria-label="Nội dung chi tiết">
                                   <button type="button" aria-pressed={tab === 'sizes'} onClick={() => setTab('sizes')}>Size &amp; Giá bán</button>
                                   <button type="button" aria-pressed={tab === 'info'} onClick={() => setTab('info')}>Thông tin món</button>
+                                  <button type="button" aria-pressed={tab === 'recipe'} onClick={() => setTab('recipe')}>Công thức &amp; Định lượng</button>
                                 </div>
                               </div>
                               {feedback?.panel && !feedback.invalidSize && message(feedback)}
-                              {tab === 'info' ? <Info item={item} /> : (
+                              {tab === 'info' ? <Info item={item} /> : tab === 'recipe' ? (
+                                <RecipePanel key={item.maMon} item={item} />
+                              ) : (
                                 <>
                                   {item.sizes.length ? (
                                     <div className="kv-scroll" tabIndex={0} role="region" aria-label="Bảng size">
@@ -295,7 +307,7 @@ export default function TriggerMonPage({ navigate }) {
                                                 ? <>{portions.format(BigInt(size.soPhanCoTheLam))}<small className="kv-muted"> · Ước tính</small></> : 'Chưa xác định'}</td>
                                               <td><ItemStatus value={size.trangThaiSize} /></td><td><div className="kv-row-actions">
                                                 <ActionButton icon="edit" aria-label={`Sửa size ${size.maSize}`} disabled={locked} onClick={() => { clearPanelFeedback(); setEditCode(size.maSize); }}>Sửa</ActionButton>
-                                                <button type="button" className="kv-btn kv-danger" aria-label={`Xóa size ${size.maSize}`} disabled={locked} onClick={() => deleteSize(size.maSize)}><Icon name="delete" />Xóa</button>
+                                                <button type="button" className="kv-btn kv-danger" aria-label={`Xóa size ${size.maSize}`} disabled={locked} onClick={() => { setDeleteError(null); setSizeToDelete(size.maSize); }}><Icon name="delete" />Xóa</button>
                                               </div></td>
                                             </tr>
                                           ))}
@@ -303,7 +315,7 @@ export default function TriggerMonPage({ navigate }) {
                                       </table>
                                     </div>
                                   ) : <p className="kv-muted">Món chưa có size.</p>}
-                                  <p className="kv-muted">Để trống số tồn để hệ thống ước tính riêng cho từng size theo công thức và nguyên liệu.</p>
+                                  <p className="kv-muted">Để trống số tồn để hệ thống ước tính theo công thức và tồn nguyên liệu.</p>
                                   {(editing || availableSizes.length > 0) && (
                                     <form key={editing?.maSize ?? 'new'} onSubmit={saveSize} aria-label={editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}>
                                       <fieldset className="kv-fields mon-edit-fields" disabled={locked}>
@@ -348,6 +360,8 @@ export default function TriggerMonPage({ navigate }) {
           </div>
         </div>
       </div>
+      {sizeToDelete && selected && <ConfirmDialog title="Xóa size" busy={busy} error={deleteError?.message}
+        onConfirm={deleteSize} onCancel={() => setSizeToDelete(null)}>Xóa size {sizeToDelete} của món {selected.maMon}?</ConfirmDialog>}
       {createOpen && <MonCreateDialog types={types} statuses={statuses} categories={data.categories}
         busy={busy} error={createError} onSave={createItem} onCancel={() => setCreateOpen(false)} />}
     </section>

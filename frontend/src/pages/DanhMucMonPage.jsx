@@ -1,3 +1,4 @@
+import { apiClient } from '../services/apiClient.js';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { danhMucMon } from '../services/danhMucMon.js';
 import DanhMucMonDialog from '../components/DanhMucMonDialog.jsx';
@@ -10,6 +11,7 @@ import './danhMucMon.css';
 export default function DanhMucMonPage() {
   const titleId = useId();
   const [rows, setRows] = useState([]);
+  const [statistics, setStatistics] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [notice, setNotice] = useState('');
@@ -24,6 +26,10 @@ export default function DanhMucMonPage() {
     lastListRequest.current = controller;
     setLoading(true);
     setLoadError(null);
+    setStatistics({});
+    apiClient('/danh-muc-mon/thong-ke', { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setStatistics(Object.fromEntries(data.map(row => [row.maDanhMuc, row.soLuaChon])));
+    }).catch(() => {});
 
     try {
       const categories = await danhMucMon.list(controller.signal);
@@ -89,8 +95,8 @@ export default function DanhMucMonPage() {
 
   function exportResults() {
     exportCsv('danh-muc-mon.csv', [
-      ['maDanhMuc', 'Mã danh mục'], ['tenDanhMuc', 'Tên danh mục'], ['parentName', 'Danh mục cha'],
-    ], filtered.map(row => ({ ...row, parentName: byCode.get(row.maDanhMucCha) ?? row.maDanhMucCha })));
+      ['maDanhMuc', 'Mã danh mục'], ['tenDanhMuc', 'Tên danh mục'], ['parentName', 'Danh mục cha'], ['soLuaChon', 'Lựa chọn đang bán'],
+    ], filtered.map(row => ({ ...row, soLuaChon: statistics[row.maDanhMuc], parentName: byCode.get(row.maDanhMucCha) ?? row.maDanhMucCha })));
   }
 
   return (
@@ -137,13 +143,14 @@ export default function DanhMucMonPage() {
             </div>
             <div className="kv-scroll" role="region" aria-label="Bảng danh mục món" tabIndex={0}>
               <table className="kv-table dm-table" aria-label="Danh sách danh mục món">
-                <thead><tr><th scope="col">Mã danh mục</th><th scope="col">Tên danh mục</th><th scope="col">Danh mục cha</th><th scope="col">Thao tác</th></tr></thead>
+                <thead><tr><th scope="col">Mã danh mục</th><th scope="col">Tên danh mục</th><th scope="col">Danh mục cha</th><th scope="col">Lựa chọn đang bán</th><th scope="col">Thao tác</th></tr></thead>
                 <tbody>
                   {visible.map(row => (
                     <tr key={row.maDanhMuc}>
                       <td><code className="kv-code">{row.maDanhMuc}</code></td>
                       <th scope="row"><span className="dm-category">{row.tenDanhMuc}<span className="kv-tag">{row.maDanhMucCha ? 'Con' : 'Gốc'}</span></span></th>
                       <td>{row.maDanhMucCha ? byCode.get(row.maDanhMucCha) ?? row.maDanhMucCha : '—'}</td>
+                      <td>{statistics[row.maDanhMuc] ?? '—'}</td>
                       <td><div className="kv-row-actions">
                         <ActionButton icon="edit" aria-label={`Sửa ${row.tenDanhMuc}`} disabled={locked} onClick={() => openDialog('edit', row)}>Sửa</ActionButton>
                         <button type="button" className="kv-btn kv-danger" aria-label={`Xoá ${row.tenDanhMuc}`} disabled={locked} onClick={() => openDialog('delete', row)}><Icon name="delete" />Xoá</button>

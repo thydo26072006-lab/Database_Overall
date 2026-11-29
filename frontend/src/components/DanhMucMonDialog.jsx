@@ -112,7 +112,7 @@ export default function DanhMucMonDialog({ mode, row, categories, busy, error, o
           </button>
           <button
             type="submit"
-            className={isDelete ? 'kv-btn kv-danger' : 'kv-btn kv-primary'}
+            className={isDelete ? 'kv-btn kv-danger-solid' : 'kv-btn kv-primary'}
             disabled={busy}
           >
             {busy ? 'Đang xử lý…' : submitLabel}

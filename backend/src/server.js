@@ -7,6 +7,14 @@ import { closeSqlServer, connectSqlServer, createQuery, getPool, loadSqlDriver }
 import { createDanhMucMonRouter } from './routes/danh-muc-mon.js';
 import { createShiftReportRouter } from './routes/phan-cong-theo-ca.js';
 import { createTriggerMonRouter } from './routes/trigger-mon.js';
+import { createReferenceRouter } from './routes/tham-chieu.js';
+import { createRecipeRouter } from './routes/cong-thuc.js';
+import { createInventoryRouter } from './routes/kho-hang.js';
+import { createCustomerRouter, createPointsRouter } from './routes/khach-hang.js';
+import { createPromotionRouter } from './routes/khuyen-mai.js';
+import { createEmployeeRouter, createScheduleRouter } from './routes/nhan-vien.js';
+import { createPosRouter, createTableRouter } from './routes/pos.js';
+import { createExtendedReportsRouter } from './routes/bao-cao-mo-rong.js';
 
 const host = '127.0.0.1';
 const shutdown = new AbortController();
@@ -39,9 +47,21 @@ try {
 
   if (!shutdown.signal.aborted) {
     phase = 'http';
+    const query = createQuery();
     const routers = {
+      promotions: createPromotionRouter(query),
+      employees: createEmployeeRouter(query),
+      schedules: createScheduleRouter(query),
+      tables: createTableRouter(query),
+      pos: createPosRouter(query),
+      extendedReports: createExtendedReportsRouter(query),
+      inventory: createInventoryRouter(query),
+      customers: createCustomerRouter(query),
+      points: createPointsRouter(query),
+      references: createReferenceRouter(query),
+      recipes: createRecipeRouter(query),
       danhMucMon: createDanhMucMonRouter(pool, sql),
-      triggerMon: createTriggerMonRouter(createQuery()),
+      triggerMon: createTriggerMonRouter(query),
       shiftReport: createShiftReportRouter(getPool, sql),
     };
     server = createServer(createApp({ corsOrigins: config.corsOrigins, routers }));

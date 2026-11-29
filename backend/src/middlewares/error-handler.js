@@ -1,3 +1,5 @@
+import { sqlError } from '../utils/sql-errors.js';
+
 const bodyErrors = new Map([
   ['entity.parse.failed', [400, 'Dữ liệu JSON không hợp lệ.']],
   ['request.aborted', [400, 'Yêu cầu gửi lên chưa hoàn tất.']],
@@ -27,6 +29,9 @@ export function errorHandler(error, _request, response, next) {
       error: { code: 'INVALID_REQUEST', message: 'Đường dẫn yêu cầu không hợp lệ.' },
     });
   }
+
+  const mapped = sqlError(error);
+  if (mapped) return response.status(mapped.status).json({ error: { code: mapped.code, message: mapped.message } });
 
   console.error('Lỗi khi xử lý yêu cầu API.');
   return response.status(500).json({

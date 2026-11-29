@@ -18,9 +18,9 @@ export function ActionButton({ icon, primary = false, children, ...props }) {
   );
 }
 
-export function FilterSidebar({ label, mobileLabel = 'Bộ lọc', children }) {
+export function FilterSidebar({ label, mobileLabel = 'Bộ lọc', defaultOpen = false, children }) {
   const filterId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultOpen);
   return (
     <aside className="kv-sidebar" aria-label={label}>
       <h2><Icon name="filter" /> Bộ lọc</h2>

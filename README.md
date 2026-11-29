@@ -4,8 +4,8 @@
 
 | Thành phần | Nội dung |
 | --- | --- |
-| [frontend](frontend/) | Trang chủ, danh mục món, món và size, tổng hợp phân công theo ca |
-| [backend](backend/) | API danh mục, món và size, báo cáo, ca làm, nhân viên phục vụ và phân công bàn, dùng chung một pool SQL Server |
+| [frontend](frontend/) | Tổng quan, thực đơn và công thức, kho, khách hàng, khuyến mại, nhân viên, lịch làm việc, phòng bàn, thu ngân và báo cáo |
+| [backend](backend/) | API Express cho các phân hệ, dùng chung một pool SQL Server |
 | [database](database/) | Script hợp nhất Phần 1–2, dữ liệu mẫu, thủ tục, trigger, hai hàm và các ca kiểm tra SQL |
 | [docs](docs/) | Thiết kế EERD, báo cáo, minh chứng và kịch bản demo |
 
@@ -16,6 +16,11 @@
 | Danh mục món | usp_N1_ThemDanhMuc, usp_N2_CapNhatDanhMuc, usp_N3_XoaDanhMuc |
 | Món và size | MON, SIZE_MON, trg_N2_Mon_TaoSizeMacDinh, trg_N2_Size_DungLoai, fn_N5_TonKhoDenThoiDiem |
 | Tổng hợp phân công theo ca | usp_N3_TongHopPhanCongTheoCa, CA_LAM, LAM_VIEC, PHAN_CONG, NHAN_VIEN, PHUC_VU |
+| Công thức và kho | CONG_THUC, CHI_TIET_CONG_THUC, HANG_HOA, PHIEU_KHO, usp_N2_GhiSoPhieuKho |
+| Khách hàng, tích điểm và khuyến mại | KHACH_HANG, CHINH_SACH_DIEM, KHUYEN_MAI, COMBO, DIEU_KIEN_KM, AP_DUNG_KM |
+| Nhân viên và lịch làm việc | NHAN_VIEN, v_N2_LuongNhanVien, CA_LAM, LAM_VIEC, PHAN_CONG |
+| Phòng bàn và thu ngân | v_N1_TrangThaiBan, DON_HANG, CHI_TIET_DON_HANG, TIEU_HAO_DON_HANG, THANH_TOAN, HOA_DON, DANH_GIA |
+| Báo cáo cuối ngày, kho và giá thực đơn | usp_N4_TongHopThucThuTheoNgay, THANH_TOAN, PHIEU_KHO, SIZE_MON |
 
 Xem [tài liệu nộp bài](docs/README.md) và [phân công gốc](docs/PHAN_CONG.md).
 
@@ -94,3 +99,12 @@ npm test
 ```
 
 Bộ kiểm thử tự khởi động backend, kiểm tra các luồng danh mục, món và size, báo cáo, phân công, tạo ca, thêm nhân viên và `/api/health`. Sau đó bộ kiểm thử tự dọn dữ liệu thử và đóng kết nối SQL.
+
+Để kiểm thử đầy đủ Mức 2, dùng một CSDL mẫu mới có tên bắt đầu bằng `BTL2_P3_DEMO_L2_VERIFY_`. Luồng POS tạo giao dịch đã ghi sổ trong CSDL thử. Ví dụ từ thư mục gốc, với Windows Auth:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File './database/Khoi_Tao_Du_Lieu_Demo.ps1' -Instance 'localhost\SQLEXPRESS' -DatabaseName 'BTL2_P3_DEMO_L2_VERIFY_LOCAL' -TrustServerCertificate
+Set-Location './backend'
+$env:DB_NAME='BTL2_P3_DEMO_L2_VERIFY_LOCAL'
+npm run test:level2
+```

@@ -75,6 +75,8 @@ a { color: var(--color-primary); }
 .kv-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .kv-danger { color: var(--color-danger); }
 .kv-danger:hover:not(:disabled) { background: var(--color-danger-bg); border-color: var(--color-danger-border); }
+.kv-danger-solid { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.kv-danger-solid:hover:not(:disabled) { background: var(--color-danger-hover); border-color: var(--color-danger-hover); }
 .kv-icon-button { padding: .35rem; min-width: 2.25rem; min-height: 2.25rem; }
 .kv-scroll { overflow-x: auto; }
 .kv-table { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
@@ -119,3 +121,16 @@ a { color: var(--color-primary); }
   .kv-sidebar-toggle svg:last-child { margin-inline-start: auto; }
   .kv-filter-fields:not(.kv-filter-open) { display: none; }
 }
+.report-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: 1rem; }
+.report-filter { display: grid; gap: .7rem; }
+.report-filter label { display: grid; gap: .25rem; }
+.report-results { min-width: 0; }
+.report-results .kv-toolbar, .report-tabs { margin-block: .75rem; }
+.report-empty { padding: .85rem; }
+.workforce-grid { min-width: 70rem; }
+.week-cell { display: grid; width: 100%; gap: .25rem; text-align: start; min-width: 7rem; align-items: start; }
+.week-cell span { padding: .2rem .35rem; border-radius: .25rem; }
+.week-morning { background: #d9edf8; color: #153956; }
+.week-afternoon { background: #def2e6; color: #184530; }
+.week-evening { background: #fcebd6; color: #5a330b; }
+@media (max-width: 54rem) { .report-layout { grid-template-columns: minmax(0, 1fr); } }

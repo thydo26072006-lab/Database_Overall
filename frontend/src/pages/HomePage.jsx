@@ -1,35 +1,42 @@
 import { useEffect, useState } from 'react';
 import { danhMucMon } from '../services/danhMucMon.js';
 import { triggerMonApi } from '../services/triggerMon.js';
+import { apiClient } from '../services/apiClient.js';
 import { ActionButton, KpiGrid } from '../components/DashboardControls.jsx';
 import { Icon } from '../components/Icons.jsx';
 import './homePage.css';
 
 const formatter = new Intl.NumberFormat('vi-VN');
 
-export default function HomePage({ features, navigate, health }) {
+export default function HomePage({ features, navigate, health, recheckHealth }) {
   const [refresh, setRefresh] = useState(0);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.allSettled([danhMucMon.list(controller.signal), triggerMonApi.list(controller.signal)])
-      .then(([categories, items]) => {
+    Promise.allSettled([danhMucMon.list(controller.signal), triggerMonApi.list(controller.signal),
+      apiClient('/bao-cao/tong-quan', { signal: controller.signal })])
+      .then(([categories, items, business]) => {
         if (controller.signal.aborted) return;
-        setData({ categories: categories.value, items: items.value });
-        setFailed(categories.status === 'rejected' || items.status === 'rejected');
+        setData({ categories: categories.value, items: items.value, business: business.value });
+        setFailed([categories, items, business].some(result => result.status === 'rejected'));
       });
     return () => controller.abort();
   }, [refresh]);
 
   const categories = data?.categories;
   const items = data?.items;
+  const business = data?.business;
   const roots = categories?.filter(row => !row.maDanhMucCha).length;
   const selling = items?.filter(row => row.trangThaiKinhDoanh === 'DangBan').length;
   const sizeCount = items?.reduce((total, row) => total + row.sizes.length, 0);
   const count = value => value == null ? '—' : formatter.format(value);
   const kpis = [
+    { label: 'Thực thu hôm nay', value: business ? count(business.ThucThuHomNay) + ' ₫' : '—', icon: 'report' },
+    { label: 'Bàn đang phục vụ', value: count(business?.BanDangPhucVu), icon: 'menu' },
+    { label: 'Hàng dưới định mức', value: count(business?.HangSapHet), icon: 'layers' },
+    { label: 'Khuyến mại đang chạy', value: count(business?.KhuyenMaiDangChay), icon: 'layers' },
     { label: 'Danh mục món', value: count(categories?.length), detail: categories && `${count(roots)} gốc · ${count(categories.length - roots)} con`, icon: 'layers' },
     { label: 'Món thực đơn', value: count(items?.length), detail: items && `${count(selling)} đang bán · ${count(items.length - selling)} ngừng bán`, icon: 'menu' },
     { label: 'Cấu hình size', value: count(sizeCount), detail: 'Dòng size trong thực đơn', icon: 'report' },
@@ -48,7 +55,7 @@ export default function HomePage({ features, navigate, health }) {
 
       <section className="home-block" aria-labelledby="summary-title" aria-busy={data === null}>
         <div className="kv-toolbar"><h2 id="summary-title">Tình hình hiện tại</h2>
-          <ActionButton icon="reload" disabled={data === null} onClick={() => { setData(null); setFailed(false); setRefresh(value => value + 1); }}>Tải lại</ActionButton>
+          <ActionButton icon="reload" disabled={data === null} onClick={() => { setData(null); setFailed(false); setRefresh(value => value + 1); recheckHealth(); }}>Tải lại</ActionButton>
         </div>
         {failed && <p className="kv-alert kv-error" role="alert">Không tải được một phần số liệu. Kiểm tra kết nối rồi tải lại.</p>}
         <KpiGrid items={kpis} />

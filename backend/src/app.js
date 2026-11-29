@@ -7,7 +7,7 @@ export function createApp({ corsOrigins = [], getPool, routers } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(createCors(corsOrigins));
-  app.use(express.json({ limit: '16kb' }));
+  app.use(express.json({ limit: '64kb' }));
   app.use('/api', createApiRouter({ getPool, routers }));
   app.use(notFound);
   app.use(errorHandler);

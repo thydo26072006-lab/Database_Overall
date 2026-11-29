@@ -11,7 +11,7 @@
 .app-nav > li > :is(a,button) { display: flex; gap: .35rem; align-items: center; padding: .44rem .7rem; border: 0; border-radius: 999px; background: transparent; color: #fff; font-weight: 650; font-size: .82rem; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .app-nav > li > :is(a,button):hover, .app-nav > li > :is([aria-current], [aria-expanded=true], .app-nav-active) { background: var(--color-nav-pill-active); }
 .app-nav > li > :is(a,button):focus-visible { outline-color: #fff; outline-offset: -2px; }
-.app-nav-list { position: absolute; top: calc(100% + .45rem); left: 0; min-width: max-content; padding: .35rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-panel); box-shadow: 0 6px 22px #193c7330; }
+.app-nav-list { position: absolute; z-index: 20; top: calc(100% + .45rem); left: 0; min-width: max-content; padding: .35rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-panel); box-shadow: 0 6px 22px #193c7330; }
 .app-nav-list a { display: block; padding: .55rem .9rem; border-radius: .4rem; text-decoration: none; }
 .app-nav-list a:hover, .app-nav-list a[aria-current] { background: var(--color-tint); }
 .app-actions { display: flex; align-items: center; justify-self: end; gap: .5rem; }
@@ -24,7 +24,7 @@
 .app-content:focus { outline: none; }
 .app-footer { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--color-muted); font-size: .83rem; }
 @media (max-width: 69rem) { .app-health-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 59.999rem) {
+@media (max-width: 84rem) {
   .app-header { position: static; }
   .app-header-inner { grid-template-columns: 1fr auto; gap: .65rem; }
   .app-header nav { grid-row: 2; grid-column: 1 / -1; justify-self: start; max-width: 100%; }
@@ -33,5 +33,17 @@
   .app-shortcut { display: none; }
   .app-nav > li > :is(a,button) { padding-inline: .5rem; gap: .25rem; }
   .app-nav > li > :is(a,button) svg { width: .85rem; height: .85rem; }
-  .app-nav > li:last-child .app-nav-list { left: auto; right: 0; }
+  .app-nav-list { min-width: min(12rem, 60vw); }
+}
+
+.app-staff { max-width: var(--layout-max-width); margin: 0 auto; padding: 0 var(--layout-gutter) .7rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; }
+.app-staff label { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; color: var(--color-muted); font-size: .82rem; }
+.app-staff select { width: auto; max-width: 100%; }
+
+@media (max-width: 68rem) { .app-nav { flex-wrap: wrap; border-radius: .8rem; } }
+@media (max-width: 30rem) {
+  .app-nav > li > :is(a,button) > svg:first-child { display: none; }
+  .app-header nav { position: relative; }
+  .app-nav > li { position: static; }
+  .app-nav-list { top: calc(100% + .35rem); }
 }

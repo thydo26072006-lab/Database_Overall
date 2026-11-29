@@ -1,0 +1,12 @@
+.stock-dialog { width: min(54rem, calc(100vw - 1.5rem)); }
+.stock-form { grid-template-columns: repeat(auto-fit,minmax(12rem,1fr)); }
+.stock-detail { display: grid; padding: 1rem; gap: .75rem; }
+.stock-table { min-width: 42rem; }
+.stock-subtable { min-width: 33rem; }
+.stock-line { display: grid; gap: .4rem; padding: .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.stock-line .stock-form { display: grid; gap: .55rem; }
+
+.stock-dialog details { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: .65rem; }
+.stock-dialog summary { cursor: pointer; font-weight: 650; }
+.stock-dialog details > :not(summary) { margin-top: .65rem; }
+.stock-dialog textarea { width: 100%; padding: .5rem; min-height: 5rem; font: inherit; border: 1px solid var(--color-control-border); border-radius: var(--radius-control); }

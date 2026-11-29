@@ -347,7 +347,7 @@ export default function ShiftReportPage() {
         <p>Tra cứu nhân viên phục vụ và số bàn được phân công theo khoảng ngày.</p>
       </header>
       <div className="kv-split">
-        <FilterSidebar label="Bộ lọc báo cáo" mobileLabel="Khoảng ngày và bộ lọc">
+        <FilterSidebar label="Bộ lọc báo cáo" mobileLabel="Khoảng ngày và bộ lọc" defaultOpen>
           <form className="kv-fields" aria-label="Khoảng ngày báo cáo" onSubmit={event => { event.preventDefault(); loadRange(); }}>
             <h3>Khoảng ngày</h3>
             <label className="kv-field">Từ ngày<input type="date" value={from} disabled={loading || detailBusy} onChange={event => setFrom(event.target.value)} /></label>
