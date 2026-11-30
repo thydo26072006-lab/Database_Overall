@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../services/apiClient.js';
-import { ActionButton, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
+import { ActionButton, FilterSidebar, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
+import { formatVnd } from '../utils/formatMoney.js';
 import PaginationBar, { usePagination } from '../components/PaginationBar.jsx';
 import StockDialog from '../components/StockDialog.jsx';
 import { Options, showError, displayDateTime } from './HangHoaPage.jsx';
@@ -10,12 +11,15 @@ const pointsPath = '/chinh-sach-diem';
 const gender = { Nam: 'Nam', Nu: 'Nữ', Khac: 'Khác' };
 const status = { Nhap: 'Nháp', KichHoat: 'Kích hoạt', Ngung: 'Ngừng' };
 
-function Records({ title, path, primary, columns, identifier, searchText, Editor, History, commands }) {
+function Records({ title, path, primary, columns, identifier, searchText, Editor, History, commands, customerFilters = false }) {
   const [rows,setRows] = useState([]);
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
   const [revision,reload] = useState(0);
   const [search,setSearch] = useState('');
+  const [month,setMonth] = useState('');
+  const [sex,setSex] = useState('');
+  const [minPoints,setMinPoints] = useState('');
   const [editor,setEditor] = useState(null);
   const [selected,setSelected] = useState(null);
   const changed = () => reload(value => value + 1);
@@ -23,14 +27,15 @@ function Records({ title, path, primary, columns, identifier, searchText, Editor
   useEffect(() => {
     const ctrl = new AbortController();
     setBusy(true);setError('');
-    apiClient(path,{ signal:ctrl.signal }).then(setRows).catch(error => {
+    apiClient(path+(month?'?thang='+month:''),{ signal:ctrl.signal }).then(setRows).catch(error => {
       if(!ctrl.signal.aborted) setError(showError(error));
     }).finally(() => {if(!ctrl.signal.aborted) setBusy(false);});
     return () => ctrl.abort();
-  }, [path,revision]);
+  }, [path,revision,month]);
 
-  const filtered = rows.filter(row => normalizeSearch(searchText(row)).includes(normalizeSearch(search)));
-  const { visible,bar } = usePagination(filtered,search);
+  const filtered = rows.filter(row => normalizeSearch(searchText(row)).includes(normalizeSearch(search)) &&
+    (!sex || row.GioiTinh===sex) && (!minPoints || row.DiemHienCo>=Number(minPoints)));
+  const { visible,bar } = usePagination(filtered,JSON.stringify([search,month,sex,minPoints]));
   async function run(task) {
     setBusy(true);setError('');
     try { await task();changed(); }
@@ -38,8 +43,17 @@ function Records({ title, path, primary, columns, identifier, searchText, Editor
     finally {setBusy(false);}
   }
 
+  const filterPanel = customerFilters && <FilterSidebar label="Bộ lọc khách hàng" defaultOpen><div className="filter-form">
+          <label>Tháng sinh nhật<select value={month} onChange={e=>setMonth(e.target.value)}><option value="">Tất cả</option>
+            {Array.from({length:12},(_,i)=><option key={i+1} value={i+1}>Tháng {i+1}</option>)}</select></label>
+          <label>Giới tính<select value={sex} onChange={e=>setSex(e.target.value)}><option value="">Tất cả</option>
+            {Object.entries(gender).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label>Điểm tối thiểu<input type="number" min="0" step="1" value={minPoints} onChange={e=>setMinPoints(e.target.value)} /></label>
+        </div></FilterSidebar>;
   return <section className="kv-shell">
     <header className="kv-page-head"><h1>{title}</h1></header>
+    <div className={customerFilters ? "kv-split" : undefined}>
+      {filterPanel}
     <div className="kv-main">
       {error && <p className="kv-alert kv-error" role="alert">{error}</p>}
       <div className="kv-card kv-table-card" aria-busy={busy}>
@@ -48,6 +62,7 @@ function Records({ title, path, primary, columns, identifier, searchText, Editor
           <ActionButton icon="plus" primary disabled={busy} onClick={()=>setEditor({})}>{primary}</ActionButton>
           <ActionButton icon="reload" disabled={busy} onClick={changed}>Tải lại</ActionButton>
         </div>
+
         <div className="kv-scroll" tabIndex={0} role="region" aria-label={title}><table className="kv-table stock-table">
           <thead><tr>{columns.map(([label])=><th scope="col" key={label}>{label}</th>)}<th scope="col">Thao tác</th></tr></thead>
           <tbody>{visible.map(row=><tr key={row[identifier]}>{columns.map(([label,value])=><td key={label}>{value(row)}</td>)}
@@ -62,6 +77,7 @@ function Records({ title, path, primary, columns, identifier, searchText, Editor
         <PaginationBar {...bar} />
       </div>
       {History && selected && <History key={selected} code={selected} />}
+    </div>
     </div>
     {editor && <Editor row={editor.row} onClose={()=>setEditor(null)} onSaved={()=>{setEditor(null);changed();}} />}
   </section>;
@@ -135,9 +151,9 @@ function History({ code }) {
 
 export function KhachHangPage() {
   return <Records title="Khách hàng" path={customersPath} primary="Thêm khách hàng" identifier="MaKH"
-    searchText={row=>[row.MaKH,row.HoTen,row.SoDienThoai].join(' ')} Editor={CustomerEditor} History={History}
+    searchText={row=>[row.MaKH,row.HoTen,row.SoDienThoai].join(' ')} Editor={CustomerEditor} History={History} customerFilters
     columns={ [['Mã',row=>row.MaKH],['Họ tên',row=>row.HoTen],['Điện thoại',row=>row.SoDienThoai],['Điểm',row=>row.DiemHienCo],
-      ['Số đơn',row=>row.SoDon],['Chi tiêu (đồng)',row=>row.ChiTieu]] } />;
+      ['Số đơn',row=>row.SoDon],['Chi tiêu',row=>formatVnd(row.ChiTieu)]] } />;
 }
 
 function PolicyEditor({ row,onClose,onSaved }) {

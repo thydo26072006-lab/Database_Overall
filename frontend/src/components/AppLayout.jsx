@@ -5,10 +5,10 @@ import '../styles/layout.css';
 
 const sections = [
   { label: 'Thực đơn', icon: 'menu', links: [['/mon-va-size', 'Món và size'], ['/danh-muc-mon', 'Danh mục món']] },
-  { label: 'Kho hàng', icon: 'layers', links: [['/kho/hang-hoa', 'Hàng hóa và tồn kho'], ['/kho/phieu-kho', 'Phiếu kho']] },
-  { label: 'Khách hàng', icon: 'layers', links: [['/khach-hang', 'Danh sách khách hàng'], ['/thiet-lap/tich-diem', 'Chính sách tích điểm'], ['/khuyen-mai', 'Khuyến mại']] },
-  { label: 'Nhân viên', icon: 'layers', links: [['/nhan-vien', 'Hồ sơ nhân viên'], ['/nhan-vien/lich-ca', 'Lịch làm việc']] },
-  { label: 'Bán hàng', icon: 'menu', links: [['/phong-ban', 'Phòng bàn'], ['/pos', 'Thu ngân']] },
+  { label: 'Kho hàng', icon: 'box', links: [['/kho/hang-hoa', 'Hàng hóa và tồn kho'], ['/kho/phieu-kho', 'Phiếu kho']] },
+  { label: 'Khách hàng', icon: 'user', links: [['/khach-hang', 'Danh sách khách hàng'], ['/khach-hang/danh-gia', 'Đánh giá và phản hồi'], ['/thiet-lap/tich-diem', 'Chính sách tích điểm'], ['/khuyen-mai', 'Khuyến mại']] },
+  { label: 'Nhân viên', icon: 'users', links: [['/nhan-vien', 'Hồ sơ nhân viên'], ['/nhan-vien/lich-ca', 'Lịch làm việc']] },
+  { label: 'Bán hàng', icon: 'receipt', links: [['/phong-ban', 'Phòng bàn'], ['/pos', 'Thu ngân'], ['/don-hang', 'Đơn hàng và hóa đơn']] },
   { label: 'Báo cáo', icon: 'report', links: [['/bao-cao/cuoi-ngay', 'Cuối ngày'], ['/bao-cao/hang-hoa', 'Hàng hóa và thực đơn'], ['/phan-cong-theo-ca', 'Phân công theo ca']] },
 ];
 

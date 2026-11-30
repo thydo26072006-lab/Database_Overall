@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionButton, FilterSidebar, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
 import PaginationBar, { usePagination } from '../components/PaginationBar.jsx';
 import StockDialog from '../components/StockDialog.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
+import { formatVnd } from '../utils/formatMoney.js';
 import { Options, displayDateTime, showError } from './HangHoaPage.jsx';
 import { apiClient } from '../services/apiClient.js';
 import { triggerMonApi } from '../services/triggerMon.js';
@@ -57,7 +59,7 @@ function CampaignEditor({ row, copy, staff, menu, actor, onClose, onSaved }) {
       maKMTruoc:copy?row.MaKM:row?.MaKMTruoc??null,ghiChu:v('ghiChu')||null,combo:comboFields,conditions};
     setBusy(true);setError('');
     try{
-      await apiClient(row&&!copy?codeUrl(row.MaKM):path,{method:row&&!copy?'PUT':'POST',body:payload});
+      await apiClient(row ? codeUrl(row.MaKM)+(copy?'/phien-ban-moi':'') : path,{method:row&&!copy?'PUT':'POST',body:payload});
       onSaved();
     }catch(error){setError(showError(error));}finally{setBusy(false);}
   }
@@ -134,6 +136,7 @@ export default function KhuyenMaiPage({ actor }) {
   const [busy,setBusy]=useState(true);
   const [error,setError]=useState('');
   const [editor,edit]=useState(null);
+  const [history,setHistory]=useState(null);
   const [revision,reload]=useState(0);
   const load=()=>reload(v=>v+1);
   useEffect(()=>{
@@ -152,6 +155,15 @@ export default function KhuyenMaiPage({ actor }) {
     try{await apiClient(codeUrl(row.MaKM)+'/kich-hoat',{method:'PATCH',body:{kichHoat:!row.KichHoat}});load();}
     catch(error){setError(showError(error));setBusy(false);}
   }
+  async function showHistory(row){
+    setHistory({row,records:null,error:''});
+    try {
+      const records=await apiClient(codeUrl(row.MaKM)+'/lich-su-ap-dung');
+      setHistory(current=>current?.row===row?{row,records,error:''}:current);
+    } catch(e) {
+      setHistory(current=>current?.row===row?{row,records:null,error:e.message}:current);
+    }
+  }
   return <section className="kv-shell">
     <header className="kv-page-head"><h1>Khuyến mại và combo</h1></header>
     <div className="kv-split">
@@ -169,11 +181,13 @@ export default function KhuyenMaiPage({ actor }) {
             <thead><tr>{['Chương trình','Hình thức','Hiệu lực','Ngân sách đã dùng / tối đa','Thao tác'].map(s=><th scope="col" key={s}>{s}</th>)}</tr></thead>
             <tbody>{visible.map(row=><tr key={row.MaKM}><th scope="row">{row.TenKM}<br /><small>{row.MaKM}</small></th>
               <td>{row.Combo?'Combo':types[row.HinhThuc]} · {row.DieuKien.length} điều kiện</td>
-              <td>{displayDateTime(row.BatDau)} → {displayDateTime(row.KetThuc)}<br />{periods[row.HieuLuc]}</td>
-              <td>{row.NganSachDaDung} / {row.NganSachToiDa??'Không giới hạn'}</td>
+              <td>{displayDateTime(row.BatDau)} → {displayDateTime(row.KetThuc)}<br />
+                <StatusBadge active={row.KichHoat && row.HieuLuc==='Current'} inactiveWarning={row.HieuLuc==='Future'} danger={row.HieuLuc==='Ended'}>{row.KichHoat ? periods[row.HieuLuc] : 'Chưa kích hoạt'}</StatusBadge></td>
+              <td>{formatVnd(row.NganSachDaDung)} / {row.NganSachToiDa == null ? 'Không giới hạn' : formatVnd(row.NganSachToiDa)}</td>
               <td><div className="kv-row-actions">
                 {!row.DaApDung&&<ActionButton icon="edit" disabled={busy} onClick={()=>edit({row})}>Sửa</ActionButton>}
                 <ActionButton disabled={busy} onClick={()=>edit({row,copy:true})}>Tạo phiên bản</ActionButton>
+                <ActionButton disabled={busy} onClick={()=>showHistory(row)}>Hiệu quả áp dụng</ActionButton>
                 <ActionButton disabled={busy} onClick={()=>toggle(row)}>{row.KichHoat?'Ngừng':'Kích hoạt'}</ActionButton>
               </div></td></tr>)}</tbody></table></div>
           {!visible.length&&<p className="kv-empty">{busy?'Đang tải…':'Không có chương trình phù hợp.'}</p>}
@@ -182,5 +196,18 @@ export default function KhuyenMaiPage({ actor }) {
       </div>
     </div>
     {editor&&<CampaignEditor {...editor} staff={staff} menu={menu} actor={actor} onClose={()=>edit(null)} onSaved={()=>{edit(null);load();}} />}
+    {history&&<section className="kv-card report-tabs report-empty">
+      <div className="kv-toolbar"><h2>Hiệu quả · {history.row.TenKM}</h2><ActionButton onClick={()=>setHistory(null)}>Đóng</ActionButton></div>
+      <p>Phiên bản trước {history.row.MaKMTruoc??'—'} · {history.row.SoLuotApDung} đơn áp dụng · {history.row.SoLuotHuy} đơn có lượt hủy</p>
+      {history.row.GhiChu&&<p>{history.row.GhiChu}</p>}
+      {history.error?<p role="alert">{history.error}</p>:history.records===null?<p role="status">Đang tải…</p>:
+        history.records.length>0?<div className="kv-scroll"><table className="kv-table">
+          <thead><tr>{['Đơn','Khách','Trạng thái','Tiền giảm','Lượt / giới hạn','Người hủy','Lý do'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{history.records.map(row=><tr key={row.MaDonHang+':'+row.STTApDung}>
+            <td>{row.MaDonHang}</td><td>{row.MaKH??'Khách lẻ'}</td><td><StatusBadge active={row.TrangThaiApDung==='DaChot'} inactiveWarning={row.TrangThaiApDung==='DaXacNhan'} danger={row.TrangThaiApDung==='DaHuy'}>
+              {{DaChot:'Đã chốt',DaXacNhan:'Đã xác nhận',DaHuy:'Đã hủy'}[row.TrangThaiApDung]}</StatusBadge></td><td>{formatVnd(row.SoTienGiam)}</td>
+            <td>{row.SoLuot??'—'} / {row.SoLanToiDaMoiKhach??'Không giới hạn'}</td><td>{row.NguoiHuy??'—'}</td><td>{row.LyDoHuy??'—'}</td>
+          </tr>)}</tbody></table></div>:<p>Chưa có lượt áp dụng.</p>}
+    </section>}
   </section>;
 }

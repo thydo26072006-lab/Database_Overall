@@ -986,7 +986,7 @@
             <mxPoint x="-33" y="-32" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="123" edge="1" parent="1" source="271" style="endArrow=none;startArrow=none;edgeStyle=none;strokeWidth=0.8;html=1;rounded=0;shape=link;width=3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontStyle=0;fontSize=12;fontFamily=Times New Roman;" target="406" value="">
+        <mxCell id="123" edge="1" parent="1" source="271" style="endArrow=none;startArrow=none;edgeStyle=none;strokeWidth=0.8;html=1;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontStyle=0;fontSize=12;fontFamily=Times New Roman;" target="406" value="">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="2768.832" y="1304.6752" as="sourcePoint" />
             <mxPoint x="3014.5056" y="1346.2432" as="targetPoint" />
@@ -2055,7 +2055,7 @@
             <mxPoint x="-0.0008" y="0.2056" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="406" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=20;fontStyle=0;shape=rhombus;perimeter=rhombusPerimeter;labelWidth=189.2863;" value="chọn khi thêm dòng" vertex="1">
+        <mxCell id="406" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=20;fontStyle=0;shape=rhombus;perimeter=rhombusPerimeter;labelWidth=189.2863;" value="được chọn cho dòng món" vertex="1">
           <mxGeometry height="111.07" width="251" x="3009.33" y="1209" as="geometry">
             <mxPoint x="0.0008" y="0.204" as="offset" />
           </mxGeometry>
@@ -2090,12 +2090,12 @@
             <mxPoint x="0.001" y="0.122" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="422" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=12;fontStyle=0;ellipse;labelWidth=39.76;" value="GiaTri" vertex="1">
+        <mxCell id="422" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=12;fontStyle=0;ellipse;labelWidth=39.76;" value="Email" vertex="1">
           <mxGeometry height="21.75" width="40.711" x="47.1073" y="1645.1774" as="geometry">
             <mxPoint x="-0.0005" y="0.121" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="424" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=12;fontStyle=0;ellipse;labelWidth=54.64;" value="Loai" vertex="1">
+        <mxCell id="424" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=12;fontStyle=0;ellipse;labelWidth=54.64;" value="Sdt" vertex="1">
           <mxGeometry height="21.75" width="50.25" x="54.455400000000004" y="1611.9986" as="geometry">
             <mxPoint x="0.002" y="0.119" as="offset" />
           </mxGeometry>
@@ -2179,12 +2179,6 @@
           <mxGeometry height="21.75" width="95.649" x="3174.7491" y="1062.9982" as="geometry">
             <mxPoint x="-0.0005" y="0.12" as="offset" />
           </mxGeometry>
-        </mxCell>
-        <mxCell id="size-mon-ton-so-phan" parent="1" style="ellipse;strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;fontFamily=Times New Roman;fontSize=12;" value="SoLuongTon (tùy chọn)" vertex="1">
-          <mxGeometry height="27" width="126" x="3353" y="925" as="geometry" />
-        </mxCell>
-        <mxCell id="size-mon-ton-so-phan-edge" parent="1" edge="1" source="252" target="size-mon-ton-so-phan" style="endArrow=none;startArrow=none;edgeStyle=none;strokeWidth=0.8;exitX=1;exitY=0.12;entryX=0;entryY=0.8;">
-          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="463" parent="1" style="strokeWidth=0.8;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=0;overflow=visible;fontFamily=Times New Roman;fontSize=12;fontStyle=20;ellipse;labelWidth=32.32;" value="STT" vertex="1">
           <mxGeometry height="21.75" width="40.676" x="2498.0028" y="1282.173" as="geometry">

@@ -15,6 +15,7 @@ import { createPromotionRouter } from './routes/khuyen-mai.js';
 import { createEmployeeRouter, createScheduleRouter } from './routes/nhan-vien.js';
 import { createPosRouter, createTableRouter } from './routes/pos.js';
 import { createExtendedReportsRouter } from './routes/bao-cao-mo-rong.js';
+import { createReviewsRouter } from './routes/danh-gia.js';
 
 const host = '127.0.0.1';
 const shutdown = new AbortController();
@@ -55,6 +56,7 @@ try {
       tables: createTableRouter(query),
       pos: createPosRouter(query),
       extendedReports: createExtendedReportsRouter(query),
+      reviews: createReviewsRouter(query),
       inventory: createInventoryRouter(query),
       customers: createCustomerRouter(query),
       points: createPointsRouter(query),

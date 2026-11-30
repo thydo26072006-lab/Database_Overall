@@ -16,7 +16,7 @@ Script in tên CSDL mới có dạng `BTL2_P3_DEMO_<hậu tố>`. Thêm `-Databa
 
 ## Cập nhật CSDL demo đã tạo
 
-Chạy [Them_So_Luong_Ton_Size.sql](Them_So_Luong_Ton_Size.sql) trong CSDL ứng dụng trước khi khởi động backend mới. Script có thể chạy lại và giữ dữ liệu hiện có.
+SIZE_MON lưu mã món, mã size, giá bán và trạng thái. Số phần pha được lấy từ công thức đang hiệu lực và tồn nguyên liệu qua hàm fn_N5_TonKhoDenThoiDiem.
 
 Chạy [Chan_Phan_Cong_Ban_Tam_Ngung.sql](Chan_Phan_Cong_Ban_Tam_Ngung.sql) trên CSDL ứng dụng đã tạo trước lần cập nhật này. Trigger chặn tạo hoặc chuyển phân công mới sang bàn tạm ngưng, đồng thời giữ các phân công đã lưu. Script khởi tạo CSDL mới đã bao gồm trigger.
 
@@ -27,3 +27,7 @@ Chạy lại lệnh khởi tạo để tạo một CSDL mới. Dừng backend, �
 ## Chạy bằng SSMS
 
 Mở [script hợp nhất](BTL2_SQL_TONG_HOP.sql), thay tên `BTL2_FIX_12345` bằng tên CSDL mới và chạy toàn bộ script. Sau đó chọn đúng CSDL để chạy [kiểm tra metadata](03_Kiem_tra_doi_tuong_Phan2.sql) hoặc [kiểm thử tham số báo cáo ca](kiem-thu/phan_cong_theo_ca.sql).
+
+## Kiểm thử backend
+
+Chạy npm test trong backend với DB_NAME=BTL2_P3_DEMO hoặc một CSDL mẫu mới do script khởi tạo. Để chạy đầy đủ các ca tích hợp Mức 2, tạo CSDL riêng có tên bắt đầu bằng BTL2_P3_DEMO_L2_VERIFY_ rồi chạy npm run test:level2. Bộ tích hợp tạo giao dịch đã ghi sổ trong CSDL thử.

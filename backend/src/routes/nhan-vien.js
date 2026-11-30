@@ -10,14 +10,20 @@ export function createEmployeeRouter(query){
   router.get('/',async(_req,res)=>{
     const rows=await query(`
       SELECT n.MaNV,n.HoTen,n.TrangThaiLamViec,n.DuocLapPhieuKho,CONVERT(varchar(10),n.NgayVaoLam,23) NgayVaoLam,
+        CONVERT(varchar(10),n.NgaySinh,23) NgaySinh,n.GioiTinh,n.DiaChiChiTiet,n.DiaChiTinhThanh,n.DiaChiQuanHuyen,
+        n.DiaChiPhuongXa,n.TenNganHang,n.SoTaiKhoan,n.ChuTaiKhoan,n.SoGiayToTuyThan,
         CONVERT(varchar(10),n.NgayNghiViec,23) NgayNghiViec,CONVERT(varchar(24),l.LuongCoSo) LuongCoSo,l.SoGioLam,l.HeSoLuong,
         CONVERT(varchar(30),l.Luong) Luong,p.SoBanPhuTrachToiDa,t.DuocHuyHoaDon,q.DuocDuyetKho,
         CONVERT(bit,CASE WHEN p.MaNV IS NULL THEN 0 ELSE 1 END) phucVu,
         CONVERT(bit,CASE WHEN t.MaNV IS NULL THEN 0 ELSE 1 END) thuNgan,
         CONVERT(bit,CASE WHEN q.MaNV IS NULL THEN 0 ELSE 1 END) quanLy,
+        rating.SaoTrungBinh,rating.SoLuotDanhGia,
         (SELECT Loai,GiaTri FROM dbo.LIEN_HE_NHAN_VIEN c WHERE c.MaNV=n.MaNV ORDER BY Loai,GiaTri FOR JSON PATH) LienHe
       FROM dbo.NHAN_VIEN n JOIN dbo.v_N2_LuongNhanVien l ON l.MaNV=n.MaNV
       LEFT JOIN dbo.PHUC_VU p ON p.MaNV=n.MaNV LEFT JOIN dbo.THU_NGAN t ON t.MaNV=n.MaNV LEFT JOIN dbo.QUAN_LY q ON q.MaNV=n.MaNV
+      OUTER APPLY (SELECT COUNT(*) SoLuotDanhGia,
+        CAST(AVG(CONVERT(decimal(9,3),SoSao)) AS decimal(5,2)) SaoTrungBinh
+        FROM dbo.DANH_GIA_NHAN_VIEN WHERE MaNV=n.MaNV) rating
       ORDER BY n.HoTen,n.MaNV`);
     res.json({data:rows.map(row=>({...row,LienHe:JSON.parse(row.LienHe||'[]')}))});
   });
@@ -25,6 +31,14 @@ export function createEmployeeRouter(query){
     const b=req.body??{};
     const maNV=req.params.maNV??b.maNV;
     const edit=req.method==='PUT';
+    const textFields = ['diaChiChiTiet','diaChiTinhThanh','diaChiQuanHuyen','diaChiPhuongXa',
+      'tenNganHang','soTaiKhoan','chuTaiKhoan','soGiayToTuyThan'];
+    const profileFields = [...textFields, 'ngaySinh', 'gioiTinh'];
+    const profile = Object.fromEntries(profileFields.flatMap(key =>
+      Object.hasOwn(b,key) ? [[key, typeof b[key]==='string' ? b[key].trim() || null : b[key]]] : []));
+    if (textFields.some(key=>profile[key]!=null && (typeof profile[key]!=='string' || profile[key].length>200))
+      || profile.ngaySinh!=null && !date(profile.ngaySinh)
+      || profile.gioiTinh!=null && !['Nam','Nu','Khac'].includes(profile.gioiTinh)) return invalid(res,'Kiểm tra thông tin hồ sơ.');
     const {hoTen,ngayVaoLam,ngayNghiViec=null,trangThai,soGioLam,luongCoSo,heSoLuong,
       soBanToiDa=null,duocLapPhieuKho=false,duocDuyetKho=false,duocHuyHoaDon=false,lienHe}=b;
     if(!id(maNV)||typeof hoTen!=='string'||!hoTen.trim()||hoTen.length>200||!date(ngayVaoLam)
@@ -44,6 +58,12 @@ export function createEmployeeRouter(query){
         INSERT dbo.NHAN_VIEN(MaNV,HoTen,NgayVaoLam,NgayNghiViec,TrangThaiLamViec,DuocLapPhieuKho,SoGioLam,LuongCoSo,HeSoLuong)
         VALUES(@maNV,@hoTen,@ngayVaoLam,@ngayNghiViec,@trangThai,@duocLapPhieuKho,@soGioLam,@luongCoSo,@heSoLuong);
       `}
+      UPDATE n SET
+        ${profileFields.map(key=>`${key}=CASE WHEN EXISTS(SELECT 1 FROM OPENJSON(@profile) WHERE [key]='${key}')
+          THEN p.${key} ELSE n.${key} END`).join(',\n        ')}
+      FROM dbo.NHAN_VIEN n CROSS JOIN OPENJSON(@profile) WITH(
+        ${textFields.map(key=>key+' nvarchar(200)').join(',')},ngaySinh date,gioiTinh varchar(30)
+      ) p WHERE n.MaNV=@maNV;
       IF @phucVu=1 BEGIN
         UPDATE dbo.PHUC_VU SET SoBanPhuTrachToiDa=@soBanToiDa WHERE MaNV=@maNV;
         IF @@ROWCOUNT=0 INSERT dbo.PHUC_VU (MaNV,SoBanPhuTrachToiDa) VALUES (@maNV,@soBanToiDa);
@@ -61,7 +81,8 @@ export function createEmployeeRouter(query){
         SELECT @maNV,loai,giaTri FROM OPENJSON(@contacts) WITH(loai varchar(10),giaTri varchar(254));
       SELECT 1 AS affected;
     `),{maNV,hoTen:hoTen.trim(),ngayVaoLam,ngayNghiViec,trangThai,duocLapPhieuKho,soGioLam,luongCoSo,heSoLuong,
-      phucVu:b.phucVu,thuNgan:b.thuNgan,quanLy:b.quanLy,duocDuyetKho,duocHuyHoaDon,soBanToiDa,contacts:JSON.stringify(lienHe)});
+      phucVu:b.phucVu,thuNgan:b.thuNgan,quanLy:b.quanLy,duocDuyetKho,duocHuyHoaDon,soBanToiDa,contacts:JSON.stringify(lienHe),
+      profile:JSON.stringify(profile)});
     if(!row.affected)return missing(res);
     res.status(edit?200:201).json({data:{MaNV:maNV}});
   }

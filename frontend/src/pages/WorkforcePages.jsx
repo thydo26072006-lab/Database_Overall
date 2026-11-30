@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, FilterSidebar, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
 import StockDialog from '../components/StockDialog.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
+import { formatVnd } from '../utils/formatMoney.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { Options, showError } from './HangHoaPage.jsx';
 import { apiClient } from '../services/apiClient.js';
@@ -70,6 +72,26 @@ function EmployeeForm({row,onClose,onSaved}){
       {Object.entries({...roles,...actions}).map(([name,label])=><label key={name} className="kv-check">
         <input type="checkbox" name={name} defaultChecked={row?.[name]??row?.[name[0].toUpperCase()+name.slice(1)]??false} />{label}</label>)}
     </fieldset>
+    <details>
+      <summary>Thông tin cá nhân và địa chỉ</summary>
+      <fieldset className="kv-fields stock-form" disabled={form.busy}>
+        <label>Ngày sinh<input name="ngaySinh" type="date" defaultValue={row?.NgaySinh ?? ''} /></label>
+        <label>Giới tính<select name="gioiTinh" defaultValue={row?.GioiTinh ?? ''}><option value="">Chưa nhập</option>
+          <Options values={{Nam:'Nam',Nu:'Nữ',Khac:'Khác'}} /></select></label>
+        {[['soGiayToTuyThan','SoGiayToTuyThan','Số giấy tờ tùy thân'],['diaChiChiTiet','DiaChiChiTiet','Địa chỉ chi tiết'],
+          ['diaChiTinhThanh','DiaChiTinhThanh','Tỉnh/Thành phố'],['diaChiQuanHuyen','DiaChiQuanHuyen','Quận/Huyện'],
+          ['diaChiPhuongXa','DiaChiPhuongXa','Phường/Xã']].map(([name,key,label]) =>
+          <label key={name}>{label}<input name={name} maxLength={200} defaultValue={row?.[key] ?? ''} /></label>)}
+      </fieldset>
+    </details>
+    <details>
+      <summary>Thông tin ngân hàng</summary>
+      <fieldset className="kv-fields stock-form" disabled={form.busy}>
+        {[['tenNganHang','TenNganHang','Ngân hàng'],['soTaiKhoan','SoTaiKhoan','Số tài khoản'],
+          ['chuTaiKhoan','ChuTaiKhoan','Chủ tài khoản']].map(([name,key,label]) =>
+          <label key={name}>{label}<input name={name} maxLength={200} defaultValue={row?.[key] ?? ''} /></label>)}
+      </fieldset>
+    </details>
     <fieldset className="kv-fields" disabled={form.busy}>
       <legend>Liên hệ</legend>
       {contacts.map(c=><div className="kv-toolbar" key={c.key}>
@@ -106,11 +128,12 @@ export function NhanVienPage(){
           <ActionButton aria-pressed={pay} onClick={()=>setPay(true)}>Bảng lương ước tính</ActionButton></div>
         <div className="kv-scroll" tabIndex={0} role="region" aria-label={pay?'Bảng lương ước tính':'Nhân viên'}>
           <table className="kv-table stock-table"><thead><tr>
-            {['Mã','Nhân viên',...(pay?['Số giờ','Lương cơ sở','Hệ số','Lương ước tính']:['Vai trò','Liên hệ','Trạng thái']),'Thao tác'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+            {['Mã','Nhân viên',...(pay?['Số giờ','Lương cơ sở','Hệ số','Lương ước tính']:['Vai trò','Liên hệ','Trạng thái','Đánh giá phục vụ']),'Thao tác'].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.MaNV}><td>{row.MaNV}</td><th scope="row">{row.HoTen}</th>
-            {pay?<><td>{row.SoGioLam}</td><td>{row.LuongCoSo}</td><td>{row.HeSoLuong}</td><td>{row.Luong}</td></>:
+            {pay?<><td>{row.SoGioLam}</td><td>{formatVnd(row.LuongCoSo)}</td><td>{row.HeSoLuong}</td><td>{formatVnd(row.Luong)}</td></>:
               <><td>{Object.keys(roles).filter(role=>row[role]).map(role=>roles[role]).join(', ')}</td>
-                <td>{row.LienHe.map(c=>c.GiaTri).join(', ')}</td><td>{states[row.TrangThaiLamViec]}</td></>}
+                <td>{row.LienHe.map(c=>c.GiaTri).join(', ')}</td><td><StatusBadge active={row.TrangThaiLamViec==='DangLam'} inactiveWarning={row.TrangThaiLamViec==='DaNghi'}>{states[row.TrangThaiLamViec]}</StatusBadge></td>
+                <td>{row.SoLuotDanhGia ? `${row.SaoTrungBinh}/5 · ${row.SoLuotDanhGia} lượt` : '—'}</td></>}
             <td><ActionButton icon="edit" disabled={busy} onClick={()=>setEditor({row})}>Sửa</ActionButton></td></tr>)}</tbody></table></div>
         {!rows.length&&<p className="kv-empty">{busy?'Đang tải…':'Không có nhân viên phù hợp.'}</p>}
       </div>

@@ -37,10 +37,10 @@ export default function HomePage({ features, navigate, health, recheckHealth }) 
     { label: 'Bàn đang phục vụ', value: count(business?.BanDangPhucVu), icon: 'menu' },
     { label: 'Hàng dưới định mức', value: count(business?.HangSapHet), icon: 'layers' },
     { label: 'Khuyến mại đang chạy', value: count(business?.KhuyenMaiDangChay), icon: 'layers' },
+    { label: 'Đánh giá chờ phản hồi', value: count(business?.DanhGiaChoPhanHoi), icon: 'report' },
     { label: 'Danh mục món', value: count(categories?.length), detail: categories && `${count(roots)} gốc · ${count(categories.length - roots)} con`, icon: 'layers' },
     { label: 'Món thực đơn', value: count(items?.length), detail: items && `${count(selling)} đang bán · ${count(items.length - selling)} ngừng bán`, icon: 'menu' },
-    { label: 'Cấu hình size', value: count(sizeCount), detail: 'Dòng size trong thực đơn', icon: 'report' },
-    { label: 'Kết nối dữ liệu', value: { online: 'Đã kết nối', offline: 'Mất kết nối', checking: 'Đang kiểm tra' }[health], detail: 'API Express → SQL Server', icon: 'database' },
+    { label: 'Cấu hình size', value: count(sizeCount), detail: { online: 'SQL Server đã kết nối', offline: 'Mất kết nối SQL Server', checking: 'Đang kiểm tra SQL Server' }[health], icon: 'database' },
   ];
 
   return (

@@ -6,6 +6,8 @@ import TriggerMonPage from './pages/TriggerMonPage.jsx';
 import ShiftReportPage from './pages/ShiftReportPage.jsx';
 
 import { KhachHangPage, TichDiemPage } from './pages/CustomerPages.jsx';
+import DanhGiaPage from './pages/DanhGiaPage.jsx';
+import DonHangPage from './pages/DonHangPage.jsx';
 import HangHoaPage from './pages/HangHoaPage.jsx';
 import PhieuKhoPage from './pages/PhieuKhoPage.jsx';
 import KhuyenMaiPage from './pages/KhuyenMaiPage.jsx';
@@ -33,6 +35,8 @@ const features = [
 
 const extraPages = [
   { path: '/khach-hang', label: 'Khách hàng', Component: KhachHangPage },
+  { path: '/khach-hang/danh-gia', label: 'Đánh giá và phản hồi', Component: DanhGiaPage },
+  { path: '/don-hang', label: 'Đơn hàng và hóa đơn', Component: DonHangPage },
   { path: '/thiet-lap/tich-diem', label: 'Chính sách tích điểm', Component: TichDiemPage },
   { path: '/kho/hang-hoa', label: 'Hàng hóa và tồn kho', Component: HangHoaPage },
   { path: '/kho/phieu-kho', label: 'Phiếu kho', Component: PhieuKhoPage },
@@ -47,9 +51,10 @@ const extraPages = [
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 const readPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
+const readLocation = () => ({ path: readPath(), search: window.location.search });
 
 export default function App() {
-  const [path, setPath] = useState(readPath);
+  const [{ path, search }, setLocation] = useState(readLocation);
   const [health, setHealth] = useState('checking');
   const [actor, setActor] = useState(null);
   const activeHealth = useRef(null);
@@ -58,7 +63,7 @@ export default function App() {
 
   useEffect(() => {
     function pop() {
-      setPath(readPath());
+      setLocation(readLocation());
     }
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
@@ -90,19 +95,24 @@ export default function App() {
   function navigate(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const destination = event.currentTarget.pathname;
-    if (readPath() !== destination || window.location.hash || window.location.search) {
+    const { pathname, search, hash } = event.currentTarget;
+    const destination = pathname + search + hash;
+    if (destination !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.pushState(null, '', destination);
-      setPath(destination);
+      setLocation(readLocation());
     }
-    window.scrollTo(0, 0);
-    document.getElementById('app-content')?.focus({ preventScroll: true });
+    if (hash) {
+      requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
+    } else {
+      window.scrollTo(0, 0);
+      document.getElementById('app-content')?.focus({ preventScroll: true });
+    }
   }
 
   return (
     <AppLayout currentPath={path} navigate={navigate} health={health} onActorChange={setActor}>
       {path === '/' && <HomePage features={features} navigate={navigate} health={health} recheckHealth={recheckHealth} />}
-      {Component && <Component navigate={navigate} actor={actor} />}
+      {Component && <Component key={path === '/pos' ? path + search : path} navigate={navigate} actor={actor} />}
       {path !== '/' && !Component && <h1 className="kv-shell">Không tìm thấy trang</h1>}
     </AppLayout>
   );

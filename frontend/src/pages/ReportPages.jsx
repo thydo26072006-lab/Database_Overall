@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { exportCsv } from '../utils/exportCsv.js';
 import { apiClient } from '../services/apiClient.js';
 import { ActionButton, FilterSidebar, KpiGrid } from '../components/DashboardControls.jsx';
 
@@ -30,33 +31,23 @@ function DataTable({ columns, rows, rowKey }) {
   </table></div>;
 }
 
-function saveCsv(filename, columns, rows) {
-  const escape = value => {
-    const text = String(value ?? '');
-    const safe = typeof value === 'string' && /^[=+@\t\r\n-]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text) ? "'" + text : text;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  };
-  const lines = [columns.map(([, title]) => escape(title)).join(','),
-    ...rows.map(row => columns.map(([key]) => escape(row[key])).join(','))];
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function useReport(path) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
+  const request = useRef(null);
+  function cancel() { request.current?.abort(); }
+  useEffect(() => () => request.current?.abort(), []);
   async function load(params = '') {
+    cancel();
+    const controller = new AbortController();
+    request.current = controller;
     setBusy(true); setError(''); setData(null);
-    try { setData(await apiClient(path + params)); }
-    catch (error) { setError(error.message); }
-    finally { setBusy(false); }
+    try { const result = await apiClient(path + params, { signal: controller.signal }); if (!controller.signal.aborted) setData(result); }
+    catch (error) { if (!controller.signal.aborted) setError(error.message); }
+    finally { if (!controller.signal.aborted) setBusy(false); }
   }
-  return { data, error, busy, load };
+  return { data, error, busy, load, cancel };
 }
 
 function DateFilter({ onSubmit, busy, children }) {
@@ -86,7 +77,7 @@ export function DailyRevenueReportPage() {
   const report = useReport('/bao-cao/cuoi-ngay');
   const [tab, setTab] = useState('daily');
   useEffect(() => { const day = today(); report.load('?tuNgay=' + day + '&denNgay=' + day); }, []);
-  const { daily, transactions } = report.data ?? {};
+  const { daily, transactions, byMethod, byCashier } = report.data ?? {};
   function sum(key) { return daily?.reduce((total, row) => total + Number(row[key]), 0) ?? 0; }
   const rows = tab === 'daily' ? daily : transactions;
   const columns = tab === 'daily' ? dailyColumns : transactionColumns;
@@ -106,8 +97,12 @@ export function DailyRevenueReportPage() {
         {daily && <>
           <KpiGrid items={metrics} />
           <div className="kv-toolbar"><Tabs selected={tab} onChange={setTab} tabs={[['daily', 'Theo ngày'], ['transactions', 'Chi tiết giao dịch thanh toán']]} />
-            <ActionButton disabled={!rows.length} onClick={() => saveCsv(tab === 'daily' ? 'bao-cao-cuoi-ngay.csv' : 'giao-dich-thanh-toan.csv', columns, rows)}>Xuất CSV</ActionButton></div>
+            <ActionButton disabled={!rows.length} onClick={() => exportCsv(tab === 'daily' ? 'bao-cao-cuoi-ngay.csv' : 'giao-dich-thanh-toan.csv', columns, rows)}>Xuất CSV</ActionButton></div>
           <DataTable columns={columns} rows={rows} rowKey={tab === 'daily' ? 'NgayThanhToan' : 'MaThanhToan'} />
+          <h2>Thực thu theo phương thức</h2>
+          <DataTable columns={[[ 'code','Phương thức', value => methodNames[value] ?? value ],['count','Giao dịch'],['total','Thực thu',currency.format]]} rows={byMethod} rowKey="code" />
+          <h2>Thực thu theo thu ngân</h2>
+          <DataTable columns={[[ 'code','Thu ngân' ],['count','Giao dịch'],['total','Thực thu',currency.format]]} rows={byCashier} rowKey="code" />
         </>}
       </div>
     </div>
@@ -120,16 +115,18 @@ export function InventoryMenuReportPage() {
   const [goodsError, setGoodsError] = useState('');
   const inventory = useReport('/bao-cao/bien-dong-kho');
   const prices = useReport('/bao-cao/thuc-don');
+  const customers = useReport('/bao-cao/khach-hang');
+  const [rankBy, setRankBy] = useState('ChiTieu');
   useEffect(() => {
     const day = today();
     inventory.load('?tuNgay=' + day + '&denNgay=' + day);
     apiClient('/kho/hang-hoa').then(setGoods).catch(e => setGoodsError(e.message));
   }, []);
-  const report = tab === 'inventory' ? inventory : prices;
+  const report = tab === 'inventory' ? inventory : tab === 'prices' ? prices : customers;
   return <section className="kv-shell">
     <h1>Báo cáo hàng hóa và thực đơn</h1>
-    <Tabs selected={tab} onChange={next => { setTab(next); if (next === 'prices') prices.load(); }}
-      tabs={[['inventory', 'Biến động kho theo kỳ'], ['prices', 'Phân tích giá thực đơn']]} />
+    <Tabs selected={tab} onChange={next => { if (next === tab) return; if (tab !== 'inventory') report.cancel(); setTab(next); if (next === 'prices') prices.load(); if (next === 'customers') customers.load(); }}
+      tabs={[['inventory', 'Biến động kho theo kỳ'], ['prices', 'Phân tích giá thực đơn'], ['customers', 'Xếp hạng khách hàng']]} />
     <div className={tab === 'inventory' ? 'report-layout' : 'report-layout-prices'}>
       <div hidden={tab !== 'inventory'}>
         <DateFilter onSubmit={inventory.load} busy={inventory.busy}>
@@ -141,8 +138,20 @@ export function InventoryMenuReportPage() {
       <div className="report-results" aria-busy={report.busy}>
         {report.error && <p role="alert" className="kv-alert kv-error">{report.error}</p>}
         {report.busy && <p role="status">Đang tải báo cáo…</p>}
+        {tab === 'customers' && <form className="pos-form report-tabs" onSubmit={event => {
+          event.preventDefault(); const month = new FormData(event.currentTarget).get('thang');
+          customers.load(month ? '?thang=' + month : '');
+        }}>
+          <label>Tháng sinh nhật<input name="thang" type="number" min="1" max="12" /></label>
+          <label>Xếp hạng theo<select value={rankBy} onChange={event => setRankBy(event.target.value)}>
+            <option value="ChiTieu">Tổng chi tiêu</option><option value="SoDon">Số đơn</option><option value="DiemHienCo">Điểm</option>
+          </select></label><button className="kv-btn kv-primary" disabled={customers.busy}>Lọc</button>
+        </form>}
         {report.data && (tab === 'inventory' ?
           <DataTable columns={inventoryColumns} rows={inventory.data} rowKey="MaHangHoa" /> :
+          tab === 'customers' ? <DataTable columns={[[ 'HoTen','Khách hàng' ],['NgaySinh','Ngày sinh',date],
+            ['ChiTieu','Chi tiêu',currency.format],['SoDon','Số đơn'],['DiemHienCo','Điểm']]}
+            rows={[...customers.data].sort((a,b) => Number(b[rankBy])-Number(a[rankBy]))} rowKey="MaKH" /> :
           <>
             <h2>Giá các size đang bán theo danh mục</h2>
             <DataTable columns={categoryColumns} rows={prices.data.categories} rowKey="MaDanhMuc" />

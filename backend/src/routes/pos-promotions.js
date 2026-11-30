@@ -41,7 +41,6 @@ const sql=`
   IF @kind='MuaTang' AND @buy IS NOT NULL
   BEGIN
     SET @giftLimit=@units/NULLIF(@minimum,0);
-    IF @buy=@gift AND @buySize=@giftSize SET @giftLimit=@units/(@minimum+1);
     IF @repeat=0 AND @giftLimit>1 SET @giftLimit=1;
   END;
   IF @maxItems IS NOT NULL AND @giftLimit>@maxItems SET @giftLimit=@maxItems;
@@ -52,6 +51,22 @@ const sql=`
     DECLARE @amount decimal(28,2)=CASE WHEN @reward='GiamPhanTram' THEN FLOOR(@subtotal*@value/100) ELSE @value END;
     IF @cap IS NOT NULL AND @amount>@cap SET @amount=@cap;
     INSERT @benefit VALUES(NULL,0,CASE WHEN @amount>@subtotal THEN @subtotal ELSE @amount END);
+  END ELSE IF @kind='MuaTang' BEGIN
+    DECLARE @giftCT varchar(30), @giftName nvarchar(200), @giftPrice decimal(18,2), @giftSTT int;
+    SELECT @giftCT=c.MaCongThuc,@giftName=m.TenMon,@giftPrice=s.GiaBan
+      FROM dbo.MON m JOIN dbo.SIZE_MON s ON s.MaMon=m.MaMon
+      JOIN dbo.CONG_THUC c ON c.MaMon=s.MaMon AND c.MaSize=s.MaSize
+      WHERE m.MaMon=@gift AND s.MaSize=@giftSize AND m.LoaiMon='DoUong' AND m.TrangThaiKinhDoanh='DangBan'
+        AND s.TrangThaiSize='DangBan' AND c.TrangThai='KichHoat' AND c.TuLuc<=@stamp AND @stamp<c.DenLuc;
+    IF @giftCT IS NULL THROW 51457,N'Món tặng chưa bán hoặc chưa có công thức hiệu lực.',1;
+    IF @buy IS NULL AND @maxItems IS NULL SET @giftLimit=1;
+    IF @giftLimit IS NULL OR @giftLimit NOT BETWEEN 1 AND 10000 THROW 51454,N'Số phần tặng không hợp lệ.',1;
+    SELECT @giftSTT=STTDongKeTiep FROM dbo.DON_HANG WHERE MaDonHang=@maDH;
+    UPDATE dbo.DON_HANG SET STTDongKeTiep=STTDongKeTiep+1 WHERE MaDonHang=@maDH;
+    INSERT dbo.CHI_TIET_DON_HANG(STT,SoLuong,DonGiaTaiThoiDiemBan,TenMonTaiThoiDiemBan,MaCongThucApDung,
+      MaSizeChon,LoaiDong,MaDonHang,MaMon)
+    VALUES (@giftSTT,@giftLimit,@giftPrice,@giftName,@giftCT,@giftSize,'TangKM',@maDH,@gift);
+    INSERT @benefit VALUES (@giftSTT,@giftLimit,@giftPrice*@giftLimit);
   END ELSE BEGIN
     ;WITH qualifying AS (
       SELECT STT,SoLuong,DonGiaTaiThoiDiemBan AS Price,
@@ -76,14 +91,14 @@ const sql=`
     END;
   END;
   DECLARE @discount decimal(28,2)=(SELECT SUM(Amount) FROM @benefit);
-  IF @discount<=0 THROW 51454,N'Đơn này không phát sinh số tiền ưu đãi.',1;
+  IF @discount<=0 AND @kind<>'MuaTang' THROW 51454,N'Đơn này không phát sinh số tiền ưu đãi.',1;
   SELECT @used=COALESCE(SUM(SoTienGiam),0) FROM dbo.AP_DUNG_KM
     WHERE MaKM=@maKM AND TrangThaiApDung IN('DaXacNhan','DaChot');
   IF @budget IS NOT NULL AND @used+@discount>@budget THROW 51454,N'Ngân sách khuyến mại không đủ.',1;
   DECLARE @next int=(SELECT ISNULL(MAX(STTApDung),0) FROM dbo.AP_DUNG_KM WHERE MaDonHang=@maDH);
   INSERT dbo.AP_DUNG_KM(STTApDung,SoLuongHuongUuDai,SoTienGiam,NoiDungApDung,ThoiDiemApDung,LoaiApDung,TrangThaiApDung,
      STTDongLucXacNhan,MaDonHang,MaKM,STTDieuKien,STTDong)
-  SELECT @next+ROW_NUMBER() OVER (ORDER BY STT),Qty,Amount,N'Khuyến mại '+@maKM,@stamp,
+    SELECT @next+ROW_NUMBER() OVER (ORDER BY STT),Qty,Amount,N'Khuyến mại '+@maKM,@stamp,
     CASE WHEN STT IS NULL THEN 'ToanDon' ELSE 'DongMon' END,'DaXacNhan',STT,@maDH,@maKM,@stt,STT FROM @benefit;
   UPDATE dbo.DON_HANG SET TrangThaiUuDai='DaXacNhan',MaKMChot=@maKM,STTDieuKienChot=@stt,
     ThoiDiemXacNhanKM=@stamp,MaNVXacNhanKM=@maNV WHERE MaDonHang=@maDH;
@@ -97,17 +112,24 @@ export function promotionRoutes(router,query,openOrder){
     const [row]=await query(atomic(openOrder+sql),{maDH,maKM,maNV,stt});
     res.json({data:row});
   });
-  router.delete(url,async(req,res)=>{
+  async function cancelPromotion(req,res) {
     const {maDH}=req.params;const {maNV,lyDo}=req.body??{};
     if(!id(maDH)||!id(maNV)||typeof lyDo!=='string'||!lyDo.trim()||lyDo.length>2000)return invalid(res);
     await query(atomic(openOrder+`
       IF NOT EXISTS(SELECT 1 FROM dbo.QUAN_LY q JOIN dbo.NHAN_VIEN n ON n.MaNV=q.MaNV
         WHERE q.MaNV=@maNV AND n.TrangThaiLamViec='DangLam') THROW 51454,N'Cần quản lý đang làm và lý do hủy xác nhận.',1;
+      DECLARE @gifts TABLE(STT int PRIMARY KEY);
+      INSERT @gifts
+        SELECT DISTINCT l.STT FROM dbo.AP_DUNG_KM a JOIN dbo.CHI_TIET_DON_HANG l ON l.MaDonHang=a.MaDonHang AND l.STT=a.STTDong
+        WHERE a.MaDonHang=@maDH AND a.TrangThaiApDung='DaXacNhan' AND l.LoaiDong='TangKM';
       UPDATE dbo.AP_DUNG_KM SET TrangThaiApDung='DaHuy',ThoiDiemHuy=${vnNow},NguoiHuy=@maNV,LyDoHuy=@lyDo,
         STTDong=NULL,STTDongMuaCanCu=NULL WHERE MaDonHang=@maDH AND TrangThaiApDung='DaXacNhan';
       UPDATE dbo.DON_HANG SET TrangThaiUuDai='KhongApDung',MaKMChot=NULL,STTDieuKienChot=NULL,
         ThoiDiemXacNhanKM=NULL,MaNVXacNhanKM=NULL WHERE MaDonHang=@maDH;
+      DELETE l FROM dbo.CHI_TIET_DON_HANG l JOIN @gifts g ON g.STT=l.STT WHERE l.MaDonHang=@maDH;
     `),{maDH,maNV,lyDo:lyDo.trim()});
     res.status(204).end();
-  });
+  }
+  router.delete(url,cancelPromotion);
+  router.post('/don-hang/:maDH/huy-xac-nhan-km',cancelPromotion);
 }

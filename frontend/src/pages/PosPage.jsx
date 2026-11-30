@@ -20,7 +20,7 @@ function Tiles({ tables, action, edit }) {
   </article>)}</div>;
 }
 
-export function PhongBanPage() {
+export function PhongBanPage({ navigate }) {
   const [tables, setTables] = useState([]);
   const [editor, setEditor] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function PhongBanPage() {
   return <section className="kv-shell">
     <div className="kv-toolbar"><h1>Phòng bàn</h1><button className="kv-btn kv-primary" onClick={() => edit({})}>Thêm bàn</button></div>
     {error && <p role="alert" className="kv-alert kv-error">{error}</p>}
-    <Tiles tables={tables} edit={edit} action={table => <a className="kv-btn kv-primary" href={'/pos?ban=' + encodeURIComponent(table.MaBan)}>Mở tại POS</a>} />
+    <Tiles tables={tables} edit={edit} action={table => <a className="kv-btn kv-primary" href={'/pos?ban=' + encodeURIComponent(table.MaBan)} onClick={navigate}>Mở tại POS</a>} />
     {editor && <StockDialog title={editor.MaBan ? 'Sửa bàn' : 'Thêm bàn'} busy={busy} error={dialogError} onClose={() => setEditor(null)} onSave={save}>
       <div className="stock-form">
         {!editor.MaBan && <label>Mã bàn<input name="maBan" required maxLength={30} pattern="[-A-Za-z0-9_]+" /></label>}
@@ -174,8 +174,10 @@ export default function PosPage({ actor, navigate }) {
     if (dialog.type === 'edit') return mutate('/dong-mon/' + row.STT, 'PATCH', { soLuong: Number(get('soLuong')), ghiChu: get('ghiChu') || null });
     if (dialog.type === 'pay') return mutate('/thanh-toan', 'POST', {
       maNV: get('maNV'), phuongThuc: get('phuongThuc'), diemSuDung: Number(get('diemSuDung') || 0),
-      doses: order.variableDoses.map(dose => ({ stt: dose.STT, maHangHoa: dose.MaHangHoa, dinhLuong: get(dose.STT + ':' + dose.MaHangHoa) }))
-        .filter(dose => dose.dinhLuong !== ''),
+      doses: order.variableDoses.map(dose => ({
+        stt: dose.STT, maHangHoa: dose.MaHangHoa,
+        dinhLuong: (Number(dose.DinhLuongCoSo) * Number(get(dose.STT + ':' + dose.MaHangHoa)) / 100).toFixed(6),
+      })),
     }, true);
     if (dialog.type === 'reissue') return run(async () => {
       await send('/pos/hoa-don/' + row.MaHoaDon + '/phat-hanh-lai', 'POST', { maNV: get('maNV'), lyDo: get('lyDo') });
@@ -205,7 +207,9 @@ export default function PosPage({ actor, navigate }) {
             </div>
             {!menuRows.length && <p>Không tìm thấy món đang bán.</p>}
             <div className="pos-tiles">{menuRows.map(row => <article key={row.maMon} className="pos-tile kv-card">
-              <strong>{row.tenMon}</strong><span>{row.sizes.filter(size => size.trangThaiSize === 'DangBan').map(size => size.maSize + ' · ' + money.format(size.giaBan)).join(' / ')}</span>
+              <strong>{row.tenMon}</strong>{row.sizes.filter(size => size.trangThaiSize === 'DangBan').map(size =>
+                <span key={size.maSize}>{size.maSize} · {money.format(size.giaBan)}
+                  {size.soPhanCoTheLam != null && ' · pha được ' + size.soPhanCoTheLam + ' phần'}</span>)}
               <button className="kv-btn" disabled={!editable || locked || busy || row.loaiMon === 'Topping' && !drinks.length}
                 onClick={() => showDialog('add', row)}>Chọn món</button>
             </article>)}</div>
@@ -241,6 +245,13 @@ export default function PosPage({ actor, navigate }) {
         </div>}
         {order && <>
           <p>{labels[order.TrangThaiDonHang]} · {order.MaNVTao} · {dateText(order.ThoiDiemTao)}</p>
+          {editable && <form className="pos-form" onSubmit={event => {
+            event.preventDefault(); const guests = value(event.currentTarget, 'soKhach');
+            mutate('', 'PATCH', { soKhach: guests ? Number(guests) : null });
+          }}>
+            <label>Số khách<input key={order.MaDonHang} name="soKhach" type="number" min="1" max="2147483647" defaultValue={order.SoKhach ?? ''} /></label>
+            <button className="kv-btn" disabled={busy}>Lưu số khách</button>
+          </form>}
           {editable && <form className="pos-form" onSubmit={e => {
             e.preventDefault(); mutate('/khach-hang', 'PATCH', { maKH: value(e.currentTarget, 'maKH') || null });
           }}>
@@ -293,7 +304,7 @@ export default function PosPage({ actor, navigate }) {
               {row.TrangThaiHoaDon === 'HieuLuc' && <button className="kv-btn" disabled={busy} onClick={() => showDialog('reissue', row)}>Phát hành lại</button>}
             </div>)}
             {order.reviews.map(row => <div key={row.MaDanhGia}>{row.DiemDanhGia}/5 · {row.NoiDung || 'Không có nhận xét'}{row.PhanHoiQuanLy && <p>Phản hồi: {row.PhanHoiQuanLy}</p>}</div>)}
-            <button className="kv-btn" disabled={busy} onClick={() => showDialog('review', order.reviews[0])}>{order.reviews.length ? 'Phản hồi đánh giá' : 'Thêm đánh giá'}</button>
+            {!order.reviews[0]?.PhanHoiQuanLy && <button className="kv-btn" disabled={busy} onClick={() => showDialog('review', order.reviews[0])}>{order.reviews.length ? 'Phản hồi đánh giá' : 'Thêm đánh giá'}</button>}
           </details>}
         </>}
         {orders.length > 0 && <details className="pos-history">
@@ -329,10 +340,10 @@ export default function PosPage({ actor, navigate }) {
             <label>Thu ngân{actorSelect('maNV', 'thuNgan')}</label>
             <label>Phương thức<select name="phuongThuc">{Object.entries(methods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             <label>Điểm sử dụng ({order.DiemHienCo ?? 0} hiện có)
-              <input name="diemSuDung" type="number" min="0" max={order.DiemHienCo ?? 0} defaultValue="0" disabled={!order.MaKH} /></label>
+              <input name="diemSuDung" type="number" min="0" max={order.DiemHienCo ?? 0} defaultValue="0" disabled={!order.MaKH || locked} /></label>
             {order.variableDoses.map(row => <label key={row.STT + ':' + row.MaHangHoa}>
-              Dòng {row.STT} · {row.TenHangHoa} ({row.DonViTinh}/phần)
-              <input name={row.STT + ':' + row.MaHangHoa} type="number" step="0.000001" min="0.000001" placeholder={row.DinhLuongCoSo} />
+              Dòng {row.STT} · {row.TenHangHoa} (% mức chuẩn {row.DinhLuongCoSo} {row.DonViTinh}/phần)
+              <input name={row.STT + ':' + row.MaHangHoa} type="number" step="1" min="0" max="120" defaultValue="100" required />
             </label>)}
           </>}
           {['reissue', 'unpromo'].includes(dialog.type) && <>

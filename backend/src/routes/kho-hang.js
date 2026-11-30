@@ -68,7 +68,7 @@ export function createInventoryRouter(query) {
     if (!code(maHangHoa) || denThoiDiem !== null && !validTime(denThoiDiem)) return invalid(res);
     const data = await query(`
       DECLARE @moc datetime2(0) = COALESCE(CONVERT(datetime2(0),@denThoiDiem,126), ${now});
-      SELECT p.MaPhieuKho, p.LoaiPhieu, CONVERT(varchar(19),p.ThoiDiemGhiSo,126) AS ThoiDiemGhiSo,
+      SELECT p.MaPhieuKho, p.LoaiPhieu, p.DoiTacGiaoNhan, CONVERT(varchar(19),p.ThoiDiemGhiSo,126) AS ThoiDiemGhiSo,
         CONVERT(varchar(24),d.DonGiaNhap) AS DonGiaNhap, CONVERT(varchar(24),d.BienDongSoLuong) AS BienDongSoLuong,
         CONVERT(varchar(50),SUM(d.BienDongSoLuong) OVER (ORDER BY p.ThoiDiemGhiSo,p.MaPhieuKho ROWS UNBOUNDED PRECEDING)) AS TonCuoi
       FROM dbo.CHI_TIET_PHIEU_KHO d JOIN dbo.PHIEU_KHO p ON p.MaPhieuKho=d.MaPhieuKho

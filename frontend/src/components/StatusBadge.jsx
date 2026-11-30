@@ -1,6 +1,6 @@
 import { Icon } from './Icons.jsx';
 
-export default function StatusBadge({ active, inactiveWarning, children }) {
-  const variant = active ? ' status-badge-active' : inactiveWarning ? ' status-badge-warning' : '';
-  return <span className={`status-badge${variant}`}><Icon name="dot" />{children}</span>;
+export default function StatusBadge({ active, inactiveWarning, danger, children }) {
+  const variant = danger ? 'danger' : active ? 'active' : inactiveWarning ? 'warning' : '';
+  return <span className={variant ? 'status-badge status-badge-' + variant : 'status-badge'}><Icon name="dot" />{children}</span>;
 }

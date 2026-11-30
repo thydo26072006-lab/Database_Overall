@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { atomic, error, id, integer, invalid, localTime, vnNow } from '../utils/level2-http.js';
+import { atomic, date, error, id, integer, invalid, localTime, vnNow } from '../utils/level2-http.js';
 import { promotionRoutes } from './pos-promotions.js';
 
 const dbId=prefix=>prefix+randomUUID().replaceAll('-','').slice(0,26);
@@ -49,24 +49,30 @@ export function createTableRouter(query){
 export function createPosRouter(query){
   const router=Router();
   router.get('/don-hang',async(req,res)=>{
-    const {maBan=null,trangThai=null}=req.query;
-    if(maBan!==null&&!id(maBan)||trangThai!==null&&!['DangPhucVu','DaThanhToan','DaHuy'].includes(trangThai))return invalid(res);
+    const {maBan=null,trangThai=null,maNV=null,tuNgay=null,denNgay=null,phuongThuc=null}=req.query;
+    if ([maBan,maNV].some(code=>code!==null&&!id(code)) || [tuNgay,denNgay].some(day=>day!==null&&!date(day))
+      || tuNgay&&denNgay&&tuNgay>denNgay || phuongThuc!==null&&![...cashTypes,'KhongThuTien'].includes(phuongThuc)
+      || trangThai!==null&&!['DangPhucVu','DaThanhToan','DaHuy'].includes(trangThai))return invalid(res);
     const data=await query(`
       SELECT TOP(100) d.MaDonHang,d.MaBan,d.MaNVTao,d.MaKH,d.TrangThaiDonHang,d.TrangThaiUuDai,
-        CONVERT(varchar(19),d.ThoiDiemTao,126) AS ThoiDiemTao,k.HoTen
-      FROM dbo.DON_HANG d LEFT JOIN dbo.KHACH_HANG k ON k.MaKH=d.MaKH
+        CONVERT(varchar(19),d.ThoiDiemTao,126) AS ThoiDiemTao,k.HoTen,t.PhuongThuc,t.SoTienThanhToan
+      FROM dbo.DON_HANG d LEFT JOIN dbo.KHACH_HANG k ON k.MaKH=d.MaKH LEFT JOIN dbo.THANH_TOAN t ON t.MaDonHang=d.MaDonHang
       WHERE (@maBan IS NULL OR d.MaBan=@maBan) AND (@trangThai IS NULL OR d.TrangThaiDonHang=@trangThai)
-      ORDER BY d.ThoiDiemTao DESC,d.MaDonHang`,{maBan,trangThai});
+        AND (@maNV IS NULL OR d.MaNVTao=@maNV) AND (@phuongThuc IS NULL OR t.PhuongThuc=@phuongThuc)
+        AND (@tuNgay IS NULL OR CONVERT(date,d.ThoiDiemTao)>=@tuNgay)
+        AND (@denNgay IS NULL OR CONVERT(date,d.ThoiDiemTao)<=@denNgay)
+      ORDER BY CASE WHEN d.TrangThaiDonHang='DangPhucVu' AND @maBan IS NOT NULL THEN 0 ELSE 1 END,
+        d.ThoiDiemTao DESC,d.MaDonHang`,{maBan,trangThai,maNV,tuNgay,denNgay,phuongThuc});
     res.json({data});
   });
   router.get('/don-hang/:maDH',async(req,res)=>{
     const {maDH}=req.params;
     if(!id(maDH))return invalid(res);
     const [head]=await query(`SELECT d.MaDonHang,d.MaBan,d.MaNVTao,d.MaKH,d.TrangThaiDonHang,d.TrangThaiUuDai,
-      d.DiemSuDung,d.DiemDuocCong, k.DiemHienCo, k.HoTen,CONVERT(varchar(19),d.ThoiDiemTao,126) AS ThoiDiemTao
+      d.DiemSuDung,d.DiemDuocCong,d.SoKhach,k.DiemHienCo,k.HoTen,CONVERT(varchar(19),d.ThoiDiemTao,126) AS ThoiDiemTao
       FROM dbo.DON_HANG d LEFT JOIN dbo.KHACH_HANG k ON k.MaKH=d.MaKH WHERE d.MaDonHang=@maDH`,{maDH});
     if(!head)return notFound(res);
-    const [lines,offers,invoices,reviews,variableDoses]=await Promise.all([
+    const [lines,offers,invoices,reviews,variableDoses,consumption,staffReviews]=await Promise.all([
       query('SELECT * FROM dbo.CHI_TIET_DON_HANG WHERE MaDonHang=@maDH ORDER BY STT',{maDH}),
       query('SELECT STTApDung,MaKM,STTDieuKien,STTDong,SoTienGiam,SoLuongHuongUuDai,TrangThaiApDung FROM dbo.AP_DUNG_KM WHERE MaDonHang=@maDH ORDER BY STTApDung',{maDH}),
       query(`SELECT t.PhuongThuc,t.SoTienThanhToan,h.MaHoaDon,h.TrangThaiHoaDon,h.LyDoHuy,
@@ -76,8 +82,10 @@ export function createPosRouter(query){
       query(`SELECT l.STT,c.MaHangHoa,h.TenHangHoa,h.DonViTinh,CONVERT(varchar(24),c.DinhLuongCoSo) AS DinhLuongCoSo
         FROM dbo.CHI_TIET_DON_HANG l JOIN dbo.CHI_TIET_CONG_THUC c ON c.MaCongThuc=l.MaCongThucApDung
         JOIN dbo.HANG_HOA h ON h.MaHangHoa=c.MaHangHoa WHERE l.MaDonHang=@maDH AND c.LoaiDinhLuong='CoTheThayDoi'`,{maDH}),
+      query('SELECT STTDong,MaHangHoa,DinhLuongApDung,SoLuongTieuHao,DonViTinhApDung FROM dbo.TIEU_HAO_DON_HANG WHERE MaDonHang=@maDH ORDER BY STTDong,MaHangHoa',{maDH}),
+      query('SELECT MaNV,SoSao,NhanXet,KenhDanhGia FROM dbo.DANH_GIA_NHAN_VIEN WHERE MaDonHang=@maDH ORDER BY MaNV',{maDH}),
     ]);
-    res.json({data:{...head,lines,offers,invoices,reviews,variableDoses}});
+    res.json({data:{...head,lines,offers,invoices,reviews,variableDoses,consumption,staffReviews}});
   });
   router.get('/ban/:maBan/phan-cong-kha-dung',async(req,res)=>{
     const {maBan}=req.params;
@@ -140,6 +148,21 @@ export function createPosRouter(query){
         THROW 51454,N'Hủy xác nhận khuyến mại trước khi đổi khách.',1;
       UPDATE dbo.DON_HANG SET MaKH=@maKH WHERE MaDonHang=@maDH;
     `),{maDH,maKH});
+    res.json({data:{MaDonHang:maDH}});
+  });
+  router.patch('/don-hang/:maDH',async(req,res)=>{
+    const {maDH}=req.params;
+    const body=req.body??{};
+    const {maKH=null,soKhach=null}=body;
+    const updateCustomer=Object.hasOwn(body,'maKH');
+    const updateGuests=Object.hasOwn(body,'soKhach');
+    if(!id(maDH)||!updateCustomer&&!updateGuests||maKH!==null&&!id(maKH)||soKhach!==null&&!integer(soKhach,1))return invalid(res);
+    await query(atomic(openOrder+`
+      IF @updateCustomer=1 AND EXISTS(SELECT 1 FROM dbo.DON_HANG WHERE MaDonHang=@maDH AND TrangThaiUuDai='DaXacNhan')
+        THROW 51454,N'Hủy xác nhận khuyến mại trước khi đổi khách.',1;
+      UPDATE dbo.DON_HANG SET MaKH=CASE WHEN @updateCustomer=1 THEN @maKH ELSE MaKH END,
+        SoKhach=CASE WHEN @updateGuests=1 THEN @soKhach ELSE SoKhach END WHERE MaDonHang=@maDH;
+    `),{maDH,maKH,soKhach,updateCustomer,updateGuests});
     res.json({data:{MaDonHang:maDH}});
   });
   router.post('/don-hang/:maDH/dong-mon',async(req,res)=>{
@@ -238,7 +261,11 @@ export function createPosRouter(query){
         INSERT dbo.DANH_GIA(MaDanhGia,DiemDanhGia,NoiDung,ThoiDiemDanhGia,MaDonHang,MaNVQuanLyPhanHoi,PhanHoiQuanLy,ThoiDiemPhanHoi)
         VALUES(@code,@diem,@noiDung,@stamp,@maDH,@maQuanLy,@phanHoi,CASE WHEN @maQuanLy IS NOT NULL THEN @stamp END);
       ELSE IF @maQuanLy IS NOT NULL
-        UPDATE dbo.DANH_GIA SET MaNVQuanLyPhanHoi=@maQuanLy,PhanHoiQuanLy=@phanHoi,ThoiDiemPhanHoi=@stamp WHERE MaDanhGia=@existing;
+      BEGIN
+        UPDATE dbo.DANH_GIA SET MaNVQuanLyPhanHoi=@maQuanLy,PhanHoiQuanLy=@phanHoi,ThoiDiemPhanHoi=@stamp
+          WHERE MaDanhGia=@existing AND ThoiDiemPhanHoi IS NULL;
+        IF @@ROWCOUNT=0 THROW 51451,N'Đánh giá này đã được phản hồi.',1;
+      END
       ELSE THROW 51451,N'Đơn này đã có đánh giá.',1;
       SELECT COALESCE(@existing,@code) AS MaDanhGia;`),
       {maDH,diem,noiDung,maQuanLy,phanHoi,code:dbId('DG_')});
@@ -291,7 +318,7 @@ const checkout=`
   SELECT @subtotal=SUM(SoLuong*DonGiaTaiThoiDiemBan) FROM dbo.CHI_TIET_DON_HANG WHERE MaDonHang=@maDH;
   SELECT @discount=COALESCE(SUM(SoTienGiam),0) FROM dbo.AP_DUNG_KM WHERE MaDonHang=@maDH AND TrangThaiApDung='DaXacNhan';
   SET @due=CASE WHEN @discount>@subtotal THEN 0 ELSE @subtotal-@discount END;
-  IF @customer IS NOT NULL
+  IF @customer IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DON_HANG WHERE MaDonHang=@maDH AND TrangThaiUuDai='DaXacNhan')
   BEGIN
     SELECT @balance=DiemHienCo FROM dbo.KHACH_HANG WITH(UPDLOCK,HOLDLOCK) WHERE MaKH=@customer;
     SELECT @policy=MaChinhSachDiem,@pRate=SoDongMoiDiemCong,@pValue=GiaTriVNDMoiDiemDoi,@maxRate=TyLeSuDungToiDa

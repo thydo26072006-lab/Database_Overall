@@ -24,31 +24,49 @@
 
 Xem [tài liệu nộp bài](docs/README.md) và [phân công gốc](docs/PHAN_CONG.md).
 
-## Chạy ứng dụng
+## Chạy giao diện trên Windows
 
-Mở hai cửa sổ PowerShell từ thư mục gốc để chạy backend và frontend.
+Chạy SQL Server và backend trước, sau đó mở giao diện React bằng Vite. Các lệnh dưới đây dùng PowerShell.
 
-### Chuẩn bị môi trường chạy ứng dụng Phần 3
-
-- Node.js từ `22.12.0` và `npm` trong `PATH` (kiểm tra bằng `node --version` và `npm --version`).
-- Microsoft SQL Server 2022 trở lên. Khi nạp dữ liệu bằng PowerShell cần `sqlcmd` và tài khoản Windows có quyền tạo CSDL (hoặc dùng SSMS).
-- Nếu backend dùng Windows Auth (`DB_AUTH=windows`), cài **ODBC Driver 18 for SQL Server** (`npm ci` cài gói `msnodesqlv8` cho chế độ này).
-
-### Nạp cơ sở dữ liệu
-
-Tạo và kiểm tra CSDL bằng [hướng dẫn SQL Server](database/README.md). Dữ liệu mẫu gồm 6 danh mục, 7 món, 13 size và hai ca ngày 13/11/2026.
-
-### Cài và chạy backend (`./backend`)
+### 1. Tải mã nguồn và kiểm tra công cụ
 
 ```powershell
-Set-Location './backend'
-npm ci
+git clone --branch main https://github.com/thydo26072006-lab/Database_Overall.git
+Set-Location .\Database_Overall
+node --version
+npm.cmd --version
+Get-Command sqlcmd
+```
+
+- Cài Git, Node.js **22.12.0 trở lên** kèm npm và SQL Server **2022 trở lên**.
+- Cài công cụ dòng lệnh SQL Server nếu dùng lệnh khởi tạo bên dưới. Có thể dùng SSMS theo [hướng dẫn cơ sở dữ liệu](database/README.md#chạy-bằng-ssms).
+- Windows Authentication cần **ODBC Driver 18 for SQL Server**. Tài khoản Windows chạy ứng dụng cần quyền kết nối CSDL, còn tài khoản chạy script khởi tạo cần quyền tạo CSDL.
+- Nếu PowerShell báo không tìm thấy Node hoặc npm, cài Node.js, mở PowerShell mới và chạy lại hai lệnh kiểm tra. Trên Windows, dùng `npm.cmd` để gọi npm trực tiếp.
+
+### 2. Tạo cơ sở dữ liệu mẫu
+
+Từ thư mục gốc đã clone, thay `localhostSQLEXPRESS` bằng tên instance bạn dùng trong SSMS, rồi chạy:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File '.\database\Khoi_Tao_Du_Lieu_Demo.ps1' -Instance 'localhost\SQLEXPRESS' -TrustServerCertificate
+```
+
+Ghi lại giá trị `DB_NAME` ở dòng `Demo database is ready`. Mỗi lần chạy mặc định tạo một CSDL mẫu tên mới. Với CSDL demo đã tạo trước đây, xem [cách cập nhật](database/README.md#cập-nhật-csdl-demo-đã-tạo).
+
+### 3. Cửa sổ PowerShell 1 — chạy backend
+
+Từ thư mục gốc của repo, chạy:
+
+```powershell
+Set-Location .\backend
+npm.cmd ci
 if (!(Test-Path -LiteralPath .env)) {
     Copy-Item -LiteralPath .env.example -Destination .env
 }
+notepad.exe .env
 ```
 
-Với Windows Auth trên máy cục bộ, cấu hình `backend/.env` (thay `DB_INSTANCE` theo instance SQL Server của máy):
+Với Windows Authentication, điền các giá trị dưới đây. Thay tên CSDL và instance bằng thông tin ở bước 2. Chỉnh dòng có sẵn trong tệp để mỗi biến chỉ xuất hiện một lần.
 
 ```dotenv
 APP_PORT=3001
@@ -60,42 +78,67 @@ DB_TRUST_SERVER_CERTIFICATE=true
 CORS_ORIGIN=http://127.0.0.1:5173,http://localhost:5173
 ```
 
-Nếu dùng SQL Auth qua TCP, đặt `DB_AUTH=sql` và điền `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` theo [tệp mẫu backend](backend/.env.example). Không commit tệp `.env` chứa thông tin đăng nhập lên GitHub.
+Nếu dùng tài khoản SQL qua TCP, chọn `DB_AUTH=sql` và điền `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` theo [tệp mẫu backend](backend/.env.example). Lưu thông tin đăng nhập trong tệp cục bộ `backend/.env`.
 
-Khởi chạy backend bằng `npm start` và kiểm tra sức khỏe kết nối:
+Lưu tệp, chạy lệnh sau và giữ cửa sổ này mở:
+
+```powershell
+npm.cmd start
+```
+
+### 4. Cửa sổ PowerShell 2 — chạy frontend
+
+Mở cửa sổ PowerShell mới tại thư mục gốc repo. Kiểm tra backend, sau đó cài và chạy frontend:
 
 ```powershell
 Invoke-RestMethod 'http://127.0.0.1:3001/api/health' | ConvertTo-Json -Compress
-```
-
-Kết quả hợp lệ khi SQL Server sẵn sàng: `{"data":{"status":"ok","database":"connected"}}`.
-
-### Cài và chạy frontend (`./frontend`)
-
-```powershell
-Set-Location './frontend'
-npm ci
+Set-Location .\frontend
+npm.cmd ci
 if (!(Test-Path -LiteralPath .env.local)) {
     Copy-Item -LiteralPath .env.example -Destination .env.local
 }
+npm.cmd run dev -- --port 5173 --strictPort
 ```
 
-Trong `frontend/.env.local`, cấu hình proxy tới backend chung:
+API health cần trả `{"data":{"status":"ok","database":"connected"}}`. Giữ cửa sổ Vite chạy và mở **http://127.0.0.1:5173/** trong trình duyệt.
+
+Tệp `frontend/.env.local` mặc định dùng các giá trị dưới đây. Nếu đổi `APP_PORT` của backend, cập nhật cổng trong `VITE_API_PROXY_TARGET` và khởi động lại Vite.
 
 ```dotenv
 VITE_API_BASE_URL=
 VITE_API_PROXY_TARGET=http://127.0.0.1:3001
 ```
 
-Chạy `npm run dev` và mở địa chỉ Vite hiển thị (mặc định `http://127.0.0.1:5173`). Để xem bản build cục bộ, chạy `npm run build` rồi `npm run preview`.
+### 5. Kiểm tra giao diện và xem bản build
 
-### Chạy kiểm thử tích hợp
+- **Tổng quan** hiển thị trạng thái kết nối SQL Server và các số liệu.
+- **Thực đơn → Món và size** hiển thị số phần ước tính pha được theo công thức và tồn nguyên liệu.
+- **Báo cáo → Phân công theo ca** có dữ liệu mẫu ngày **13/11/2026**.
+- **Bán hàng → Phòng bàn → Mở tại POS** mở đúng bàn. Chọn nhân viên đã có ca và phân công hợp lệ, hoặc dùng **Tạo nhanh ca và phân công** trên bản demo.
+
+Để xem bản build, giữ backend chạy. Dừng Vite dev bằng `Ctrl+C` rồi chạy trong `frontend/`:
+
+```powershell
+npm.cmd run build
+npm.cmd run preview -- --port 4173 --strictPort
+```
+
+Mở **http://127.0.0.1:4173/**. Địa chỉ GitHub Pages của repo là [trang mở demo](https://thydo26072006-lab.github.io/Database_Overall/). Nút mở ứng dụng dùng tunnel đang hoạt động trong buổi demo.
+
+| Hiện tượng | Cách kiểm tra |
+| --- | --- |
+| Backend báo không kết nối được SQL Server | Kiểm tra dịch vụ SQL Server, tên instance, tên CSDL, phương thức xác thực và ODBC Driver 18 nếu dùng Windows Authentication. |
+| Giao diện báo mất kết nối dữ liệu | Mở `/api/health` qua cổng frontend. Nếu URL trực tiếp trên cổng backend hoạt động, kiểm tra `VITE_API_PROXY_TARGET` rồi khởi động lại Vite. |
+| Báo cổng đang được sử dụng | Dừng tiến trình cũ hoặc chọn cổng còn trống. Khi đổi cổng backend, cập nhật proxy; khi đổi cổng frontend, mở đúng URL Vite in ra. |
+| GitHub Pages báo “Demo chưa mở” | Mở UI local bằng cổng Vite, hoặc dùng lại trang Pages khi tunnel của buổi demo đang chạy. |
+
+## Chạy kiểm thử tích hợp
 
 Dùng `DB_NAME=BTL2_P3_DEMO` hoặc CSDL mẫu có tên do script khởi tạo sinh ra, dừng backend đang chạy trên `APP_PORT`, sau đó chạy:
 
 ```powershell
 Set-Location './backend'
-npm test
+npm.cmd test
 ```
 
 Bộ kiểm thử tự khởi động backend, kiểm tra các luồng danh mục, món và size, báo cáo, phân công, tạo ca, thêm nhân viên và `/api/health`. Sau đó bộ kiểm thử tự dọn dữ liệu thử và đóng kết nối SQL.
@@ -106,5 +149,5 @@ Bộ kiểm thử tự khởi động backend, kiểm tra các luồng danh mụ
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File './database/Khoi_Tao_Du_Lieu_Demo.ps1' -Instance 'localhost\SQLEXPRESS' -DatabaseName 'BTL2_P3_DEMO_L2_VERIFY_LOCAL' -TrustServerCertificate
 Set-Location './backend'
 $env:DB_NAME='BTL2_P3_DEMO_L2_VERIFY_LOCAL'
-npm run test:level2
+npm.cmd run test:level2
 ```

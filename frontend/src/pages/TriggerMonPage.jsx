@@ -1,9 +1,11 @@
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import StockDialog from '../components/StockDialog.jsx';
+import { apiClient } from '../services/apiClient.js';
 import RecipePanel from '../components/RecipePanel.jsx';
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { triggerMonApi } from '../services/triggerMon.js';
 import StatusBadge from '../components/StatusBadge.jsx';
-import MonCreateDialog, { StockInput } from '../components/MonCreateDialog.jsx';
+import MonCreateDialog from '../components/MonCreateDialog.jsx';
 import { ActionButton, FilterSidebar, SearchField, normalizeSearch } from '../components/DashboardControls.jsx';
 import PaginationBar, { usePagination } from '../components/PaginationBar.jsx';
 import { Icon } from '../components/Icons.jsx';
@@ -17,7 +19,6 @@ const toppingSizeCodes = ['TC'];
 const defaultFilters = { search: '', types: [], category: '', size: '', status: '' };
 const priceInDong = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const portions = new Intl.NumberFormat('vi-VN');
-const parseStock = value => value === '' ? null : Number(value);
 const itemColumns = [
   ['maMon', 'Mã món'], ['tenMon', 'Tên món'], ['tenDanhMuc', 'Nhóm món'],
   ['typeLabel', 'Loại món'], ['priceLabel', 'Giá bán'], ['statusLabel', 'Trạng thái'],
@@ -36,6 +37,15 @@ function ItemStatus({ value }) {
 }
 
 function Info({ item }) {
+  const [analysis, setAnalysis] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient('/trigger-mon/mon-phan-tich', { signal: controller.signal })
+      .then(rows => setAnalysis(rows.filter(row => row.MaMon === item.maMon)))
+      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [item.maMon]);
   const fields = [
     ['Mã món', item.maMon], ['Tên món', item.tenMon], ['Nhóm món', item.tenDanhMuc], ['Loại món', types[item.loaiMon]],
     ['Trạng thái', <ItemStatus value={item.trangThaiKinhDoanh} />],
@@ -45,6 +55,15 @@ function Info({ item }) {
   return (
     <>
       <dl className="mon-info">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {error && <p role="alert" className="kv-alert kv-error">{error}</p>}
+      {analysis?.length > 0 && <div className="kv-scroll"><table className="kv-table">
+        <thead><tr>{['Size','Giá vốn ước tính','Lợi nhuận gộp','Tỷ lệ giá vốn','Số phần pha được'].map(label => <th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{analysis.map(row => <tr key={row.MaSize}><th scope="row">{row.MaSize}</th>
+          <td>{row.GiaVon == null ? '—' : priceInDong.format(row.GiaVon)}</td>
+          <td>{row.LoiNhuan == null ? '—' : priceInDong.format(row.LoiNhuan)}</td>
+          <td>{row.TyLeGiaVon == null ? '—' : row.TyLeGiaVon + '%'}</td><td>{row.SoPhan ?? '—'}</td>
+        </tr>)}</tbody>
+      </table></div>}
       <p className="kv-muted mon-sql-note">SQL Server tạo size mặc định bằng <code>trg_N2_Mon_TaoSizeMacDinh</code> và kiểm tra loại size bằng <code>trg_N2_Size_DungLoai</code>.</p>
     </>
   );
@@ -65,6 +84,8 @@ export default function TriggerMonPage({ navigate }) {
   const [feedback, setFeedback] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState(null);
+  const [itemEditor, setItemEditor] = useState(null);
+  const [itemError, setItemError] = useState('');
   const [sizeToDelete, setSizeToDelete] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
   const activeRead = useRef(null);
@@ -147,7 +168,7 @@ export default function TriggerMonPage({ navigate }) {
     setCreateError(null);
     const code = fields.maMon.trim();
     try {
-      const created = await triggerMonApi.create({ ...fields, maMon: code, soLuongTon: parseStock(fields.soLuongTon) });
+      const created = await triggerMonApi.create({ ...fields, maMon: code });
       const savedCode = created?.MaMon ?? code;
       const items = await load();
       setFilters(defaultFilters);
@@ -169,7 +190,6 @@ export default function TriggerMonPage({ navigate }) {
     const code = editing?.maSize ?? fields.get('maSize');
     const payload = {
       giaBan: Number(fields.get('giaBan')), trangThaiSize: fields.get('trangThaiSize'),
-      soLuongTon: parseStock(fields.get('soLuongTon')),
     };
     const action = editing ? () => triggerMonApi.setSize(selected.maMon, code, payload)
       : () => triggerMonApi.addSize(selected.maMon, { ...payload, maSize: code });
@@ -298,13 +318,12 @@ export default function TriggerMonPage({ navigate }) {
                                   {item.sizes.length ? (
                                     <div className="kv-scroll" tabIndex={0} role="region" aria-label="Bảng size">
                                       <table className="kv-table mon-size-table" aria-label={`Danh sách size của ${item.maMon}`}>
-                                        <thead><tr>{['Size', 'Giá bán', 'Tồn (phần)', 'Trạng thái', 'Thao tác'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+                                        <thead><tr>{['Size', 'Giá bán', 'Ước tính pha được', 'Trạng thái', 'Thao tác'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
                                         <tbody>
                                           {item.sizes.map(size => (
                                             <tr key={size.maSize}>
                                               <th scope="row">{size.maSize}</th><td>{priceInDong.format(size.giaBan)}</td>
-                                              <td>{size.soLuongTon != null ? portions.format(size.soLuongTon) : size.soPhanCoTheLam != null
-                                                ? <>{portions.format(BigInt(size.soPhanCoTheLam))}<small className="kv-muted"> · Ước tính</small></> : 'Chưa xác định'}</td>
+                                              <td>{size.soPhanCoTheLam == null ? 'Chưa có công thức' : portions.format(BigInt(size.soPhanCoTheLam)) + ' phần'}</td>
                                               <td><ItemStatus value={size.trangThaiSize} /></td><td><div className="kv-row-actions">
                                                 <ActionButton icon="edit" aria-label={`Sửa size ${size.maSize}`} disabled={locked} onClick={() => { clearPanelFeedback(); setEditCode(size.maSize); }}>Sửa</ActionButton>
                                                 <button type="button" className="kv-btn kv-danger" aria-label={`Xóa size ${size.maSize}`} disabled={locked} onClick={() => { setDeleteError(null); setSizeToDelete(size.maSize); }}><Icon name="delete" />Xóa</button>
@@ -315,7 +334,7 @@ export default function TriggerMonPage({ navigate }) {
                                       </table>
                                     </div>
                                   ) : <p className="kv-muted">Món chưa có size.</p>}
-                                  <p className="kv-muted">Để trống số tồn để hệ thống ước tính theo công thức và tồn nguyên liệu.</p>
+                                  <p className="kv-muted">Số phần ước tính dựa trên công thức đang hiệu lực và tồn nguyên liệu.</p>
                                   {(editing || availableSizes.length > 0) && (
                                     <form key={editing?.maSize ?? 'new'} onSubmit={saveSize} aria-label={editing ? `Sửa size ${editing.maSize}` : 'Thêm size'}>
                                       <fieldset className="kv-fields mon-edit-fields" disabled={locked}>
@@ -332,7 +351,6 @@ export default function TriggerMonPage({ navigate }) {
                                             {Object.entries(statuses).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
                                           </select>
                                         </label>
-                                        <StockInput value={editing?.soLuongTon} />
                                         <button type="submit" className="kv-btn kv-primary">{editing ? 'Lưu size' : 'Thêm size'}</button>
                                         {editing && <ActionButton onClick={() => { clearPanelFeedback(); setEditCode(null); }}>Bỏ qua</ActionButton>}
                                       </fieldset>
@@ -342,6 +360,7 @@ export default function TriggerMonPage({ navigate }) {
                                 </>
                               )}
                               <footer className="mon-detail-footer">
+                                <ActionButton icon="edit" disabled={locked} onClick={() => { setItemError(''); setItemEditor(item); }}>Chỉnh sửa</ActionButton>
                                 <ActionButton icon="power" primary disabled={locked} onClick={changeStatus}>
                                   {item.trangThaiKinhDoanh === 'DangBan' ? 'Ngừng bán món' : 'Bật bán món'}
                                 </ActionButton>
@@ -360,6 +379,24 @@ export default function TriggerMonPage({ navigate }) {
           </div>
         </div>
       </div>
+      {itemEditor && <StockDialog title="Chỉnh sửa món" busy={busy} error={itemError} onClose={() => setItemEditor(null)}
+        onSave={async form => {
+          setBusy(true); setItemError('');
+          try {
+            await apiClient('/trigger-mon/mon/' + encodeURIComponent(itemEditor.maMon),
+              { method: 'PUT', body: Object.fromEntries(new FormData(form)) });
+            setItemEditor(null); await load();
+          } catch (e) { setItemError(e.code ? e.message + ' (' + e.code + ')' : e.message); }
+          finally { setBusy(false); }
+        }}>
+        <div className="stock-form">
+          <label>Tên món<input name="tenMon" required maxLength={200} defaultValue={itemEditor.tenMon} /></label>
+          <label>Loại món<select name="loaiMon" defaultValue={itemEditor.loaiMon}>{Object.entries(types).map(([key,label]) =>
+            <option value={key} key={key}>{label}</option>)}</select></label>
+          <label>Danh mục<select name="maDanhMuc" defaultValue={itemEditor.maDanhMuc}>{data.categories.map(row =>
+            <option value={row.maDanhMuc} key={row.maDanhMuc}>{row.tenDanhMuc}</option>)}</select></label>
+        </div>
+      </StockDialog>}
       {sizeToDelete && selected && <ConfirmDialog title="Xóa size" busy={busy} error={deleteError?.message}
         onConfirm={deleteSize} onCancel={() => setSizeToDelete(null)}>Xóa size {sizeToDelete} của món {selected.maMon}?</ConfirmDialog>}
       {createOpen && <MonCreateDialog types={types} statuses={statuses} categories={data.categories}

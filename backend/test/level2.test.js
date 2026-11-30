@@ -114,10 +114,13 @@ test('Mức 2 — tra vai trò, đếm lựa chọn và công thức, kho, khác
       assert.equal(savedPolicy.GiaTriVNDMoiDiemDoi,500);
 
       const kmPath = '/api/khuyen-mai';
+      const analysis = (await http('GET','/api/trigger-mon/mon-phan-tich',200)).data;
+      assert.ok(analysis.some(row=>row.MaMon==='TRA_SUA' && row.MaSize==='S' && row.GiaVon>0));
       const km = { maKM:'L2KM_' + randomBytes(5).toString('hex'), tenKM:'Ưu đãi kiểm thử', hinhThuc:'GiamDon',
         nguoiTao:'QL01', batDau:'2026-11-01T00:00', ketThuc:'2030-01-01T00:00', kichHoat:true, nganSachToiDa:10000,
         conditions:[{ nguongTienDon:10000, soLuongMuaToiThieu:0, kieuUuDai:'GiamTien', giaTriUuDai:1000 }] };
       await http('POST',kmPath,201,km);
+      await http('POST',kmPath+'/'+km.maKM+'/phien-ban-moi',201,{...km,maKM:km.maKM+'_V2',kichHoat:false});
       const combo = { ...km, maKM:km.maKM+'_C', hinhThuc:'MuaTang', kichHoat:false,
         conditions:[{ nguongTienDon:0, soLuongMuaToiThieu:1, kieuUuDai:'TangMon', giaTriUuDai:0, soLuongUuDaiToiDa:2 }],
         combo:{ maMonMua:'TRA_SUA', maSizeMua:'M', maMonTang:'CF_SUA', maSizeTang:'S',
@@ -130,6 +133,17 @@ test('Mức 2 — tra vai trò, đếm lựa chọn và công thức, kho, khác
 
       const staffPath = '/api/nhan-vien';
       assert.ok((await http('GET',staffPath,200)).data.some(row=>row.MaNV==='NV01'));
+      const profile = {maNV:'L2NV_'+randomBytes(5).toString('hex'),hoTen:'Nhân viên thử',ngayVaoLam:'2026-11-01',
+        trangThai:'DangLam',soGioLam:'8',luongCoSo:'20000',heSoLuong:'1',phucVu:true,thuNgan:false,quanLy:false,
+        lienHe:[{loai:'Email',giaTri:randomBytes(8).toString('hex')+'@example.test'}],
+        ngaySinh:'2000-05-20',gioiTinh:'Nu',tenNganHang:'Ngân hàng mẫu',diaChiTinhThanh:'TP. Hồ Chí Minh'};
+      await http('POST',staffPath,201,profile);
+      const updateProfile = {...profile,ngaySinh:null};
+      delete updateProfile.tenNganHang;
+      await http('PUT',staffPath+'/'+profile.maNV,200,updateProfile);
+      const savedStaff = (await http('GET',staffPath,200)).data.find(row=>row.MaNV===profile.maNV);
+      assert.equal(savedStaff.NgaySinh,null);
+      assert.equal(savedStaff.TenNganHang,profile.tenNganHang);
       const schedule = '/api/lich-ca';
       const maCa = 'L2CA_'+randomBytes(5).toString('hex');
       const s = { maCa, ngayLam:'2099-10-13', gioBatDau:'08:00', gioKetThuc:'12:00' };
@@ -153,6 +167,7 @@ test('Mức 2 — tra vai trò, đếm lựa chọn và công thức, kho, khác
       const created = await http('POST',pos+'/don-hang',201,{maBan:tableId,maNV:'NV01',maKH:'KH01',soKhach:2});
       const maDH = created.data.MaDonHang;
       const orderPath = pos+'/don-hang/'+maDH;
+      await http('PATCH',orderPath,200,{soKhach:3});
       const line = (await http('POST',orderPath+'/dong-mon',201,{maMon:'TRA_SUA',maSize:'S',soLuong:1})).data.STT;
       const topping = (await http('POST',orderPath+'/dong-mon',201,{maMon:'TP_TRANCHAU',maSize:'TC',soLuong:1,sttCha:line})).data.STT;
       await http('PATCH',orderPath+'/dong-mon/'+line,200,{soLuong:2,ghiChu:'Ít đường'});
@@ -160,15 +175,25 @@ test('Mức 2 — tra vai trò, đếm lựa chọn và công thức, kho, khác
       assert.equal(state.lines.find(row=>row.STT===topping).SoLuong,2);
       assert.ok(state.variableDoses.some(row=>row.STT===line&&row.MaHangHoa==='HH_DUONG'));
       const subtotal = state.lines.reduce((sum,row)=>sum+row.SoLuong*row.DonGiaTaiThoiDiemBan,0);
+      assert.equal(state.SoKhach,3);
+      const gift = {...combo,maKM:km.maKM+'_GIFT',combo:null,kichHoat:true,
+        conditions:[{...combo.conditions[0],maMonMua:'TRA_SUA',maSizeMua:'S',maMonNhan:'CF_SUA',maSizeNhan:'S'}],
+        nganSachToiDa:null};
+      await http('POST',kmPath,201,gift);
+      await http('POST',orderPath+'/xac-nhan-km',200,{maKM:gift.maKM,maNV:'NV02',stt:1});
+      assert.ok((await http('GET',orderPath,200)).data.lines.some(row=>row.LoaiDong==='TangKM'));
+      await http('POST',orderPath+'/huy-xac-nhan-km',204,{maNV:'QL01',lyDo:'Kiểm tra hủy quà'});
+      assert.ok(!(await http('GET',orderPath,200)).data.lines.some(row=>row.LoaiDong==='TangKM'));
+      assert.equal((await http('GET',kmPath+'/'+gift.maKM+'/lich-su-ap-dung',200)).data[0].TrangThaiApDung,'DaHuy');
       await http('POST',orderPath+'/xac-nhan-km',200,{maKM:km.maKM,maNV:'NV02',stt:1});
       const paid = (await http('POST',orderPath+'/thanh-toan',200,{maNV:'NV02',phuongThuc:'TienMat',
-        doses:[{stt:line,maHangHoa:'HH_DUONG',dinhLuong:'10'}]})).data;
+        doses:[{stt:line,maHangHoa:'HH_DUONG',dinhLuong:'0'}]})).data;
       assert.equal(Number(paid.SoTienThanhToan),subtotal-1000);
       state = (await http('GET',orderPath,200)).data;
       assert.equal(state.TrangThaiDonHang,'DaThanhToan');
-      assert.equal(state.DiemDuocCong,Math.floor((subtotal-1000)/10000));
+      assert.equal(state.DiemDuocCong,0);
       assert.equal(state.invoices.length,1);
-      assert.equal(state.offers[0].TrangThaiApDung,'DaChot');
+      assert.equal(state.offers.find(row=>row.MaKM===km.maKM).TrangThaiApDung,'DaChot');
       const [stockEvidence] = await query(`SELECT
         (SELECT COUNT(*) FROM dbo.TIEU_HAO_DON_HANG WHERE MaDonHang=@maDH) consumption,
         (SELECT COUNT(*) FROM dbo.PHIEU_KHO WHERE MaDonHang=@maDH AND LoaiPhieu='XuatBan' AND TrangThaiPhieu='DaGhiSo') vouchers,
@@ -176,19 +201,37 @@ test('Mức 2 — tra vai trò, đếm lựa chọn và công thức, kho, khác
         (SELECT DiemHienCo FROM dbo.KHACH_HANG WHERE MaKH='KH01') points`,{maDH});
       assert.ok(stockEvidence.consumption>=4);
       assert.equal(stockEvidence.vouchers,1);
-      assert.equal(stockEvidence.sugar,10);
+      assert.equal(stockEvidence.sugar,0);
       assert.equal(stockEvidence.points,state.DiemDuocCong);
       await http('POST',pos+'/hoa-don/'+paid.MaHoaDon+'/phat-hanh-lai',201,{maNV:'NV02',lyDo:'Kiểm tra phát hành lại'});
-      await http('POST',orderPath+'/danh-gia',201,{diem:5,noiDung:'Thử đánh giá'});
-      await http('POST',orderPath+'/danh-gia',201,{diem:5,maQuanLy:'QL01',phanHoi:'Cảm ơn'});
+      const reviews = '/api/danh-gia';
+      const createdReview = (await http('POST',reviews+'/don-hang',201,{maDH,diem:5,noiDung:'Thử đánh giá'})).data.MaDanhGia;
+      assert.ok((await http('GET',reviews+'/don-hang?phanHoi=pending',200)).data.some(row=>row.MaDanhGia===createdReview));
+      await http('PATCH',reviews+'/don-hang/'+createdReview+'/phan-hoi',200,{maQuanLy:'QL01',phanHoi:'Cảm ơn'});
       state = (await http('GET',orderPath,200)).data;
       assert.deepEqual(state.invoices.map(row=>row.TrangThaiHoaDon).sort(),['DaHuy','HieuLuc']);
       assert.equal(state.reviews[0].PhanHoiQuanLy,'Cảm ơn');
+      const receiptReview = state.reviews[0].MaDanhGia;
+      assert.ok((await http('GET',reviews+'/don-hang?sao=5&phanHoi=answered',200)).data.some(row=>row.MaDanhGia===receiptReview));
+      await http('POST',reviews+'/don-hang',409,{maDH,diem:5});
+      await http('PATCH',reviews+'/don-hang/'+receiptReview+'/phan-hoi',409,{maQuanLy:'QL01',phanHoi:'Lần hai'});
+      await http('POST',orderPath+'/danh-gia',409,{diem:5,maQuanLy:'QL01',phanHoi:'Lần hai qua POS'});
+      const reviewStaff = (await http('GET',reviews+'/don-hang/'+maDH+'/nhan-vien-du-dieu-kien',200)).data;
+      assert.deepEqual(reviewStaff.map(row=>row.MaNV),['NV01']);
+      await http('POST',reviews+'/nhan-vien',409,{maDH,maNV:'NV02',sao:5,kenh:'QR'});
+      await http('POST',reviews+'/nhan-vien',201,{maDH,maNV:'NV01',sao:4,kenh:'QR',nhanXet:'Phục vụ nhanh'});
+      await http('POST',reviews+'/nhan-vien',409,{maDH,maNV:'NV01',sao:4,kenh:'QR'});
+      const staffRatings = (await http('GET',reviews+'/nhan-vien?maNV=NV01&sao=4&kenh=QR',200)).data;
+      assert.equal(staffRatings.ranking[0].SaoTrungBinh,4);
+      assert.equal(staffRatings.reviews[0].MaDonHang,maDH);
+      assert.equal((await http('GET',staffPath,200)).data.find(row=>row.MaNV==='NV01').SoLuotDanhGia,1);
       const after = (await http('GET',reports+'/cuoi-ngay'+interval,200)).data;
       assert.equal(Number(after.daily[0].TongTienThucThu)-Number(before.TongTienThucThu),subtotal-1000);
       assert.equal(after.transactions.filter(row=>row.MaDonHang===maDH).length,1);
       const stockReport = (await http('GET',reports+'/bien-dong-kho'+interval+'&maHangHoa=HH_DUONG',200)).data;
-      assert.ok(Number(stockReport[0].TongGiamTrongKy)>=20);
+      assert.equal(stockReport.length,0);
+      assert.ok(after.byMethod.some(row=>row.code==='TienMat'&&Number(row.total)===subtotal-1000));
+      assert.ok(after.byCashier.some(row=>row.code==='NV02'&&Number(row.total)===subtotal-1000));
       assert.ok((await http('GET',reports+'/thuc-don',200)).data.categories.length);
       assert.equal(Number((await http('GET',reports+'/tong-quan',200)).data.ThucThuHomNay),Number(after.daily[0].TongTienThucThu));
       assert.equal((await http('PATCH',kmPath+'/'+km.maKM+'/kich-hoat',200,{kichHoat:false})).data.KichHoat,false);

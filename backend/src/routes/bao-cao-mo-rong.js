@@ -32,7 +32,14 @@ export function createExtendedReportsRouter(query) {
         WHERE ThoiGianThanhToan>=@start AND (@end IS NULL OR ThoiGianThanhToan<@end)
         ORDER BY ThoiGianThanhToan,MaThanhToan;`, params),
     ]);
-    res.json({ data: { daily, transactions } });
+    const group = key => Object.values(transactions.reduce((rows,row) => {
+      const code = row[key];
+      const current = rows[code] ??= { code, count: 0, total: 0n };
+      current.count += 1;
+      current.total += BigInt(row.SoTienThanhToan.split('.')[0]);
+      return rows;
+    }, Object.create(null))).map(row=>({...row,total:row.total.toString()}));
+    res.json({ data: { daily, transactions, byMethod: group('PhuongThuc'), byCashier: group('MaNVThuNgan') } });
   });
   router.get('/bien-dong-kho', async (req, res) => {
     const params = range(req.query);
@@ -70,9 +77,22 @@ export function createExtendedReportsRouter(query) {
       SELECT (SELECT COUNT(*) FROM dbo.v_N1_TrangThaiBan WHERE TrangThaiBan='DangPhucVu') BanDangPhucVu,
         (SELECT COUNT(*) FROM dbo.HANG_HOA h WHERE h.TrangThaiSuDung='DangSuDung'
           AND h.TonToiThieu IS NOT NULL AND dbo.fn_N5_TonKhoDenThoiDiem(h.MaHangHoa,@now)<h.TonToiThieu) HangSapHet,
-        (SELECT COUNT(*) FROM dbo.KHUYEN_MAI WHERE KichHoat=1 AND BatDau<=@now AND KetThuc>=@now) KhuyenMaiDangChay,
+        (SELECT COUNT(*) FROM dbo.KHUYEN_MAI WHERE KichHoat=1 AND BatDau<=@now AND @now<KetThuc) KhuyenMaiDangChay,
+        (SELECT COUNT(*) FROM dbo.DANH_GIA WHERE ThoiDiemPhanHoi IS NULL) DanhGiaChoPhanHoi,
         (SELECT CONVERT(varchar(42),COALESCE(SUM(SoTienThanhToan),0)) FROM dbo.THANH_TOAN
           WHERE ThoiGianThanhToan>=@day AND ThoiGianThanhToan<DATEADD(day,1,@day)) ThucThuHomNay;`);
+    res.json({ data });
+  });
+  router.get('/khach-hang', async (req, res) => {
+    const { thang } = req.query;
+    if (thang !== undefined && (typeof thang !== 'string' || !/^(?:[1-9]|1[0-2])$/.test(thang))) return invalid(res);
+    const data = await query(`SELECT k.MaKH,k.HoTen,k.DiemHienCo,CONVERT(varchar(10),k.NgaySinh,23) NgaySinh,
+      a.SoDon,CONVERT(varchar(42),COALESCE(a.ChiTieu,0)) ChiTieu
+      FROM dbo.KHACH_HANG k OUTER APPLY (
+        SELECT COUNT(*) SoDon,SUM(t.SoTienThanhToan) ChiTieu
+        FROM dbo.DON_HANG d JOIN dbo.THANH_TOAN t ON t.MaDonHang=d.MaDonHang WHERE d.MaKH=k.MaKH
+      ) a WHERE @thang IS NULL OR MONTH(k.NgaySinh)=@thang
+      ORDER BY COALESCE(a.ChiTieu,0) DESC,a.SoDon DESC,k.MaKH;`, { thang: thang ? Number(thang) : null });
     res.json({ data });
   });
   return router;

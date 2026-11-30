@@ -1,12 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from './Icons.jsx';
 
-export function StockInput({ label = 'Số lượng tồn (phần)', value, size }) {
-  return <label className="kv-field">{label}{size && ' · ' + size}
-    <input name="soLuongTon" type="number" min="0" max="2147483647" step="1" defaultValue={value ?? ''} placeholder="Tự tính" />
-  </label>;
-}
-
 export default function MonCreateDialog({ types, statuses, categories, busy, error, onCancel, onSave }) {
   const dialog = useRef(null);
   const titleId = useId();
@@ -43,7 +37,6 @@ export default function MonCreateDialog({ types, statuses, categories, busy, err
               </select>
             </label>
           </div>
-          <StockInput label="Tồn ban đầu (phần)" size={type === 'Topping' ? 'TC' : 'S'} />
           <label className="kv-field">Trạng thái món
             <select name="trangThaiKinhDoanh" defaultValue="NgungBan">
               {Object.entries(statuses).map(([code, text]) => <option key={code} value={code}>{text}</option>)}

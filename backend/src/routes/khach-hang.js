@@ -23,7 +23,9 @@ const fields = Object.entries(customerFields);
 
 export function createCustomerRouter(query) {
   const router = Router();
-  router.get('/', async (_req,res) => {
+  router.get('/', async (req,res) => {
+    const {thang} = req.query;
+    if (thang !== undefined && (typeof thang !== 'string' || !/^(?:[1-9]|1[0-2])$/.test(thang))) return invalid(res);
     const data = await query(`
       SELECT k.MaKH,k.HoTen,k.SoDienThoai,CONVERT(varchar(10),k.NgaySinh,23) AS NgaySinh,k.GioiTinh,k.Email,
         k.DiaChiChiTiet,k.DiaChiTinhThanh,k.DiaChiQuanHuyen,k.DiaChiPhuongXa,k.GhiChu,k.DiemHienCo,
@@ -31,8 +33,9 @@ export function createCustomerRouter(query) {
       FROM dbo.KHACH_HANG k
       OUTER APPLY (SELECT COUNT_BIG(*) AS soDon,SUM(t.SoTienThanhToan) AS chiTieu
         FROM dbo.DON_HANG d LEFT JOIN dbo.THANH_TOAN t ON t.MaDonHang=d.MaDonHang WHERE d.MaKH=k.MaKH) o
+      WHERE @thang IS NULL OR MONTH(k.NgaySinh)=@thang
       ORDER BY k.HoTen,k.MaKH
-    `);
+    `,{thang:thang ? Number(thang) : null});
     res.json({ data });
   });
   router.get('/:maKH/lich-su', async (req,res) => {

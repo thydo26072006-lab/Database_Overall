@@ -154,16 +154,15 @@ async function testItems(t, request, fixtures) {
       { ...drinkBody, maMon: rejected, trangThaiKinhDoanh: selling }), 51210);
     assert.deepEqual(await readFixtures(fixtures), emptyFixtures);
     assert.deepEqual(await request('POST', itemPath, 201, drinkBody), { data: { MaMon: drink } });
-    await request('POST', itemPath, 400, { ...toppingBody, soLuongTon: -1 });
-    assert.deepEqual(await request('POST', itemPath, 201, { ...toppingBody, soLuongTon: 12 }), { data: { MaMon: topping } });
+    assert.deepEqual(await request('POST', itemPath, 201, toppingBody), { data: { MaMon: topping } });
 
     const initial = await request('GET', itemPath, 200);
     const drinkRow = initial.data.find(row => row.maMon === drink);
     const toppingRow = initial.data.find(row => row.maMon === topping);
     assert.equal(drinkRow.tenMon, drinkBody.tenMon);
     assert.equal(toppingRow.tenMon, toppingBody.tenMon);
-    assert.deepEqual(drinkRow.sizes, [{ ...size('S', 0, inactive), soLuongTon: null, soPhanCoTheLam: null }]);
-    assert.deepEqual(toppingRow.sizes, [{ ...size('TC', 0, inactive), soLuongTon: 12, soPhanCoTheLam: null }]);
+    assert.deepEqual(drinkRow.sizes, [{ ...size('S', 0, inactive), soPhanCoTheLam: null }]);
+    assert.deepEqual(toppingRow.sizes, [{ ...size('TC', 0, inactive), soPhanCoTheLam: null }]);
 
     const drafts = await readFixtures(fixtures);
     requireBusinessError(await request('PATCH', stateUrl, 409, { trangThaiKinhDoanh: selling }), 51212);
@@ -185,27 +184,12 @@ async function testItems(t, request, fixtures) {
     requireBusinessError(await request('DELETE', drinkSizeUrl + '/S', 409), 51212);
     assert.deepEqual(await readFixtures(fixtures), active);
 
-    const inventory = async (code) => {
-      const { data } = await request('GET', itemPath, 200);
-      return data.find(row => row.maMon === drink).sizes.find(row => row.maSize === code).soLuongTon;
-    };
-    const update = { giaBan: activeSize.giaBan, trangThaiSize: selling };
-    await request('PUT', drinkSizeUrl + '/S', 200, { ...update, soLuongTon: 0 });
-    assert.equal(await inventory('S'), 0);
-    await request('PUT', drinkSizeUrl + '/S', 200, update);
-    assert.equal(await inventory('S'), 0);
-    await request('PUT', drinkSizeUrl + '/S', 400, { ...update, soLuongTon: 1.5 });
-    assert.equal(await inventory('S'), 0);
-    await request('PUT', drinkSizeUrl + '/S', 200, { ...update, soLuongTon: null });
-    assert.equal(await inventory('S'), null);
-
-    assert.deepEqual(await request('POST', drinkSizeUrl, 201, { ...size('M', 35000, selling), soLuongTon: 7 }),
+    assert.deepEqual(await request('POST', drinkSizeUrl, 201, size('M', 35000, selling)),
       { data: { MaMon: drink, MaSize: 'M', GiaBan: 35000, TrangThaiSize: selling } });
-    assert.equal(await inventory('M'), 7);
     await request('DELETE', drinkSizeUrl + '/M', 204);
     const final = await request('GET', itemPath, 200);
     const item = final.data.find(row => row.maMon === drink);
-    assert.deepEqual(item.sizes, [{ ...activeSize, soLuongTon: null, soPhanCoTheLam: null }]);
+    assert.deepEqual(item.sizes, [{ ...activeSize, soPhanCoTheLam: null }]);
     assert.equal(item.trangThaiKinhDoanh, selling);
   });
 }

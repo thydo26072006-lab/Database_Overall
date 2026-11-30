@@ -16,6 +16,7 @@ const routerPaths = {
   triggerMon: '/trigger-mon',
   shiftReport: '/bao-cao/phan-cong-theo-ca',
   extendedReports: '/bao-cao',
+  reviews: '/danh-gia',
 };
 
 export function createApiRouter({ getPool = getSharedPool, routers = {} } = {}) {
@@ -37,6 +38,16 @@ export function createApiRouter({ getPool = getSharedPool, routers = {} } = {}) 
 
   for (const [name, path] of Object.entries(routerPaths)) {
     if (routers[name]) router.use(path, routers[name]);
+  }
+  if (routers.pos) {
+    router.use('/don-hang', (req, res, next) => {
+      if (req.method === 'GET' && !req.path.startsWith('/hoa-don/')) {
+        req.url = '/don-hang' + (req.path === '/' ? req.url.slice(1) : req.url);
+      } else if (req.method !== 'POST' || !/^\/hoa-don\/[^/]+\/phat-hanh-lai\/?$/.test(req.path)) {
+        return next();
+      }
+      routers.pos(req, res, next);
+    });
   }
 
   return router;

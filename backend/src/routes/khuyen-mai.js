@@ -17,12 +17,15 @@ export function createPromotionRouter(query) {
         CONVERT(varchar(19),k.BatDau,126) AS BatDau,CONVERT(varchar(19),k.KetThuc,126) AS KetThuc,
         CASE WHEN ${vnNow}<k.BatDau THEN 'Future' WHEN ${vnNow}>=k.KetThuc THEN 'Ended' ELSE 'Current' END AS HieuLuc,
         CONVERT(varchar(50),COALESCE(n.Tong,0)) AS NganSachDaDung,
+        n.SoLuotApDung,n.SoLuotHuy,
         CONVERT(bit,CASE WHEN EXISTS(SELECT 1 FROM dbo.AP_DUNG_KM a WHERE a.MaKM=k.MaKM) THEN 1 ELSE 0 END) AS DaApDung,
         (SELECT d.* FROM dbo.DIEU_KIEN_KM d WHERE d.MaKM=k.MaKM ORDER BY d.ThuTuUuTien,d.STTDieuKien FOR JSON PATH) AS DieuKien,
         (SELECT c.* FROM dbo.COMBO c WHERE c.MaKM=k.MaKM FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS Combo
       FROM dbo.KHUYEN_MAI k
-      OUTER APPLY (SELECT SUM(a.SoTienGiam) AS Tong FROM dbo.AP_DUNG_KM a
-        WHERE a.MaKM=k.MaKM AND a.TrangThaiApDung IN ('DaXacNhan','DaChot')) n
+      OUTER APPLY (SELECT SUM(CASE WHEN a.TrangThaiApDung IN ('DaXacNhan','DaChot') THEN a.SoTienGiam END) AS Tong,
+        COUNT(DISTINCT CASE WHEN a.TrangThaiApDung IN ('DaXacNhan','DaChot') THEN a.MaDonHang END) SoLuotApDung,
+        COUNT(DISTINCT CASE WHEN a.TrangThaiApDung='DaHuy' THEN a.MaDonHang END) SoLuotHuy
+        FROM dbo.AP_DUNG_KM a WHERE a.MaKM=k.MaKM) n
       ORDER BY k.ThuTuUuTien,k.BatDau DESC,k.MaKM;
     `);
     res.json({data:data.map(k=>({...k,DieuKien:JSON.parse(k.DieuKien||'[]'),Combo:k.Combo?JSON.parse(k.Combo):null}))});
@@ -87,6 +90,29 @@ export function createPromotionRouter(query) {
     res.status(editing?200:201).json({data:{MaKM:maKM}});
   }
   router.post('/',save);
+  router.post('/:maKM/phien-ban-moi', async (req, res) => {
+    const parent=req.params.maKM;
+    if(!id(parent)||!req.body||!id(req.body.maKM)||parent===req.body.maKM)return invalid(res);
+    req.body.maKMTruoc=parent;
+    delete req.params.maKM;
+    return save(req,res);
+  });
+  router.get('/:maKM/lich-su-ap-dung', async (req,res)=>{
+    const {maKM}=req.params;
+    if(!id(maKM))return invalid(res);
+    const data=await query(`
+      WITH usage AS (
+        SELECT d.MaKH,COUNT(DISTINCT a.MaDonHang) SoLuot
+        FROM dbo.AP_DUNG_KM a JOIN dbo.DON_HANG d ON d.MaDonHang=a.MaDonHang
+        WHERE a.MaKM=@maKM AND a.TrangThaiApDung IN ('DaXacNhan','DaChot') AND d.MaKH IS NOT NULL GROUP BY d.MaKH
+      )
+      SELECT a.MaDonHang,a.STTApDung,d.MaKH,a.TrangThaiApDung,a.SoTienGiam,a.NguoiHuy,a.LyDoHuy,
+        CONVERT(varchar(19),a.ThoiDiemApDung,126) ThoiDiemApDung,u.SoLuot,k.SoLanToiDaMoiKhach
+      FROM dbo.AP_DUNG_KM a JOIN dbo.DON_HANG d ON d.MaDonHang=a.MaDonHang
+      JOIN dbo.KHUYEN_MAI k ON k.MaKM=a.MaKM LEFT JOIN usage u ON u.MaKH=d.MaKH
+      WHERE a.MaKM=@maKM ORDER BY a.ThoiDiemApDung DESC,a.MaDonHang,a.STTApDung;`,{maKM});
+    res.json({data});
+  });
   router.put('/:maKM',save);
   router.patch('/:maKM/kich-hoat',async(req,res)=>{
     const {maKM}=req.params;

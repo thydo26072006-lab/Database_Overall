@@ -1,6 +1,0 @@
-IF COL_LENGTH('dbo.SIZE_MON', 'SoLuongTon') IS NULL
-BEGIN
-    ALTER TABLE dbo.SIZE_MON ADD SoLuongTon INT NULL
-        CONSTRAINT CK_SIZE_MON_SoLuongTon CHECK (SoLuongTon >= 0);
-END;
-GO
