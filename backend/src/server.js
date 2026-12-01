@@ -8,6 +8,8 @@ import { createDanhMucMonRouter } from './routes/danh-muc-mon.js';
 import { createShiftReportRouter } from './routes/phan-cong-theo-ca.js';
 import { createTriggerMonRouter } from './routes/trigger-mon.js';
 
+import { createRecipeRouter } from './routes/cong-thuc.js';
+
 const host = '127.0.0.1';
 const shutdown = new AbortController();
 const stopRequested = once(shutdown.signal, 'abort');
@@ -42,6 +44,7 @@ try {
     const routers = {
       danhMucMon: createDanhMucMonRouter(pool, sql),
       triggerMon: createTriggerMonRouter(createQuery()),
+      recipe: createRecipeRouter(createQuery()),
       shiftReport: createShiftReportRouter(getPool, sql),
     };
     server = createServer(createApp({ corsOrigins: config.corsOrigins, routers }));

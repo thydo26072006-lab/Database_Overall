@@ -4,6 +4,7 @@ import { getPool as getSharedPool } from '../config/sql-server.js';
 const routerPaths = {
   danhMucMon: '/danh-muc-mon',
   triggerMon: '/trigger-mon',
+  recipe: '/cong-thuc',
   shiftReport: '/bao-cao/phan-cong-theo-ca',
 };
 
