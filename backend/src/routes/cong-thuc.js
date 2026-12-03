@@ -79,13 +79,13 @@ export function createRecipeRouter(query) {
         !['CoDinh', 'CoTheThayDoi'].includes(loaiDinhLuong)) return invalid(res);
     const editing = req.method === 'PUT';
     const [result] = await query(editing ? `
-      UPDATE dbo.CHI_TIET_CONG_THUC SET DinhLuongCoSo = @dinhLuong, LoaiDinhLuong = @loaiDinhLuong
-      WHERE MaCongThuc = @maCongThuc AND MaHangHoa = @maHangHoa;
-      SELECT @@ROWCOUNT AS affected;
+      EXEC dbo.usp_N5_CapNhatChiTietCongThuc
+        @MaCongThuc=@maCongThuc, @MaHangHoa=@maHangHoa,
+        @DinhLuong=@dinhLuong, @LoaiDinhLuong=@loaiDinhLuong;
     ` : `
-      INSERT dbo.CHI_TIET_CONG_THUC (MaCongThuc, MaHangHoa, DinhLuongCoSo, LoaiDinhLuong)
-      VALUES (@maCongThuc, @maHangHoa, @dinhLuong, @loaiDinhLuong);
-      SELECT @@ROWCOUNT AS affected;
+      EXEC dbo.usp_N5_ThemChiTietCongThuc
+        @MaCongThuc=@maCongThuc, @MaHangHoa=@maHangHoa,
+        @DinhLuong=@dinhLuong, @LoaiDinhLuong=@loaiDinhLuong;
     `, { maCongThuc, maHangHoa, dinhLuong, loaiDinhLuong });
     if (!result.affected) return missing(res);
     res.status(editing ? 200 : 201).json({ data: { MaHangHoa: maHangHoa } });
@@ -97,8 +97,7 @@ export function createRecipeRouter(query) {
     const { maCongThuc, maHangHoa } = req.params;
     if (!validCode(maCongThuc) || !validCode(maHangHoa)) return invalid(res);
     const [result] = await query(`
-      DELETE dbo.CHI_TIET_CONG_THUC WHERE MaCongThuc = @maCongThuc AND MaHangHoa = @maHangHoa;
-      SELECT @@ROWCOUNT AS affected;
+      EXEC dbo.usp_N5_XoaChiTietCongThuc @MaCongThuc=@maCongThuc, @MaHangHoa=@maHangHoa;
     `, { maCongThuc, maHangHoa });
     if (!result.affected) return missing(res);
     res.status(204).end();
@@ -107,6 +106,8 @@ export function createRecipeRouter(query) {
   router.use((error, _req, res, next) => {
     if (res.headersSent) return next(error);
     const code = error.number ?? error.originalError?.info?.number;
+    if (code === 51521) return res.status(404).json({error:{code,message:error.message}});
+    if (code === 51520) return res.status(400).json({error:{code,message:error.message}});
     if ([51410,51411,51412,51413,51414].includes(code)) return res.status(422).json({error:{code,message:error.message}});
     if ([2601,2627,547].includes(code)) return res.status(409).json({error:{code,message:'Dữ liệu vi phạm khóa hoặc ràng buộc CSDL.'}});
     return next(error);

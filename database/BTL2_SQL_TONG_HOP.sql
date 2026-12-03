@@ -2384,3 +2384,104 @@ IF EXISTS(SELECT 1 FROM dbo.DON_HANG WHERE MaDonHang LIKE 'N4_D%')
 SELECT N'Hoàn tất bộ 1/2/3/4/5: đủ 5 truy vấn, 2 thủ tục, 2 hàm và demo theo phân công.' AS PhamVi;
 GO
 
+
+/* PHẦN BỔ SUNG 2.1 — Người 5: CRUD chi tiết công thức */
+/* Người 5 — mục 2.1 bổ sung: CRUD chi tiết công thức.
+   Cả ba thủ tục ghi đúng một bảng CHI_TIET_CONG_THUC.
+   Trigger hiện có kiểm tra nghiệp vụ; không tắt trigger hoặc FK.
+   Kết quả thành công: recordset affected=1; lỗi SQL chuyển về ứng dụng. */
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_N5_ThemChiTietCongThuc
+    @MaCongThuc NVARCHAR(MAX), @MaHangHoa NVARCHAR(MAX),
+    @DinhLuong DECIMAL(18,6), @LoaiDinhLuong NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @MaCongThuc IS NULL OR LEN(TRIM(@MaCongThuc)) NOT BETWEEN 1 AND 30
+           OR @MaHangHoa IS NULL OR LEN(TRIM(@MaHangHoa)) NOT BETWEEN 1 AND 30
+           OR @DinhLuong IS NULL OR @DinhLuong<=0
+           OR @LoaiDinhLuong IS NULL OR @LoaiDinhLuong NOT IN ('CoDinh','CoTheThayDoi')
+            THROW 51520,N'Mã, định lượng hoặc loại định lượng không hợp lệ.',1;
+        INSERT dbo.CHI_TIET_CONG_THUC(MaCongThuc,MaHangHoa,DinhLuongCoSo,LoaiDinhLuong)
+        VALUES(@MaCongThuc,@MaHangHoa,@DinhLuong,@LoaiDinhLuong);
+        SELECT 1 AS affected;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_N5_CapNhatChiTietCongThuc
+    @MaCongThuc NVARCHAR(MAX), @MaHangHoa NVARCHAR(MAX),
+    @DinhLuong DECIMAL(18,6), @LoaiDinhLuong NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @MaCongThuc IS NULL OR LEN(TRIM(@MaCongThuc)) NOT BETWEEN 1 AND 30
+           OR @MaHangHoa IS NULL OR LEN(TRIM(@MaHangHoa)) NOT BETWEEN 1 AND 30
+           OR @DinhLuong IS NULL OR @DinhLuong<=0
+           OR @LoaiDinhLuong IS NULL OR @LoaiDinhLuong NOT IN ('CoDinh','CoTheThayDoi')
+            THROW 51520,N'Mã, định lượng hoặc loại định lượng không hợp lệ.',1;
+        UPDATE dbo.CHI_TIET_CONG_THUC
+        SET DinhLuongCoSo=@DinhLuong, LoaiDinhLuong=@LoaiDinhLuong
+        WHERE MaCongThuc=@MaCongThuc AND MaHangHoa=@MaHangHoa;
+        IF @@ROWCOUNT=0 THROW 51521,N'Không tìm thấy chi tiết công thức.',1;
+        SELECT 1 AS affected;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_N5_XoaChiTietCongThuc
+    @MaCongThuc NVARCHAR(MAX), @MaHangHoa NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @MaCongThuc IS NULL OR LEN(TRIM(@MaCongThuc)) NOT BETWEEN 1 AND 30
+           OR @MaHangHoa IS NULL OR LEN(TRIM(@MaHangHoa)) NOT BETWEEN 1 AND 30
+            THROW 51520,N'Mã công thức hoặc hàng hóa không hợp lệ.',1;
+        DELETE dbo.CHI_TIET_CONG_THUC
+        WHERE MaCongThuc=@MaCongThuc AND MaHangHoa=@MaHangHoa;
+        IF @@ROWCOUNT=0 THROW 51521,N'Không tìm thấy chi tiết công thức.',1;
+        SELECT 1 AS affected;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* Demo 2.1 bổ sung — chạy trên CSDL thử, mỗi ca tự rollback. */
+EXEC dbo.usp_FIX_Test N'N5 CRUD hợp lệ',N'
+INSERT dbo.CONG_THUC(MaCongThuc,MaMon,MaSize,TuLuc,DenLuc,TrangThai)
+VALUES(''N5_CRUD_TEST'',''TRA_SUA'',''M'',''20261110'',''20261201'',''Nhap'');
+EXEC dbo.usp_N5_ThemChiTietCongThuc ''N5_CRUD_TEST'',''HH_TRA'',10,''CoDinh'';
+IF NOT EXISTS(SELECT 1 FROM dbo.CHI_TIET_CONG_THUC WHERE MaCongThuc=''N5_CRUD_TEST'' AND MaHangHoa=''HH_TRA'' AND DinhLuongCoSo=10) THROW 51992,N''INSERT sai'',1;
+EXEC dbo.usp_N5_CapNhatChiTietCongThuc ''N5_CRUD_TEST'',''HH_TRA'',12,''CoTheThayDoi'';
+IF NOT EXISTS(SELECT 1 FROM dbo.CHI_TIET_CONG_THUC WHERE MaCongThuc=''N5_CRUD_TEST'' AND MaHangHoa=''HH_TRA'' AND DinhLuongCoSo=12 AND LoaiDinhLuong=''CoTheThayDoi'') THROW 51992,N''UPDATE sai'',1;
+EXEC dbo.usp_N5_XoaChiTietCongThuc ''N5_CRUD_TEST'',''HH_TRA'';
+IF EXISTS(SELECT 1 FROM dbo.CHI_TIET_CONG_THUC WHERE MaCongThuc=''N5_CRUD_TEST'') THROW 51992,N''DELETE sai'',1;',0;
+GO
+EXEC dbo.usp_FIX_Test N'N5 định lượng không hợp lệ',N'EXEC dbo.usp_N5_ThemChiTietCongThuc ''CT_TRA_SUA_M'',''HH_TRA'',0,''CoDinh'';',51520;
+GO
+EXEC dbo.usp_FIX_Test N'N5 cập nhật dòng không có',N'EXEC dbo.usp_N5_CapNhatChiTietCongThuc ''CT_TRA_SUA_M'',''KHONG_CO'',12,''CoDinh'';',51521;
+GO
+EXEC dbo.usp_FIX_Test N'N5 xóa dòng không có',N'EXEC dbo.usp_N5_XoaChiTietCongThuc ''CT_TRA_SUA_M'',''KHONG_CO'';',51521;
+GO
+EXEC dbo.usp_FIX_Test N'N5 trigger chặn công cụ',N'
+INSERT dbo.CONG_THUC(MaCongThuc,MaMon,MaSize,TuLuc,DenLuc,TrangThai)
+VALUES(''N5_CRUD_TEST'',''TRA_SUA'',''M'',''20261110'',''20261201'',''Nhap'');
+EXEC dbo.usp_N5_ThemChiTietCongThuc ''N5_CRUD_TEST'',''HH_CONGCU'',1,''CoDinh'';',51414;
+GO
+EXEC dbo.usp_FIX_Test N'N5 trùng khóa chi tiết',N'
+INSERT dbo.CONG_THUC(MaCongThuc,MaMon,MaSize,TuLuc,DenLuc,TrangThai)
+VALUES(''N5_CRUD_TEST'',''TRA_SUA'',''M'',''20261110'',''20261201'',''Nhap'');
+EXEC dbo.usp_N5_ThemChiTietCongThuc ''N5_CRUD_TEST'',''HH_TRA'',10,''CoDinh'';
+EXEC dbo.usp_N5_ThemChiTietCongThuc ''N5_CRUD_TEST'',''HH_TRA'',10,''CoDinh'';',2627;
+GO

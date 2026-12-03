@@ -48,6 +48,9 @@ VALUES
     (N'trg_N1_CongThuc_PhienBan', 'TR', N'CONG_THUC'),
     (N'trg_N1_ChiTietCongThuc_NguyenLieu', 'TR', N'CHI_TIET_CONG_THUC'),
     (N'usp_N3_TongHopPhanCongTheoCa', 'P', NULL),
+    (N'usp_N5_ThemChiTietCongThuc', 'P', NULL),
+    (N'usp_N5_CapNhatChiTietCongThuc', 'P', NULL),
+    (N'usp_N5_XoaChiTietCongThuc', 'P', NULL),
     (N'fn_N5_TinhTongTienHang', 'FN', NULL),
     (N'fn_N5_TonKhoDenThoiDiem', 'FN', NULL);
 
@@ -102,4 +105,4 @@ SELECT DB_NAME() AS CSDL, @SoBang AS SoBangThucTe, 30 AS SoBangYeuCau, @SoLoi AS
 IF @SoBang <> 30 OR @SoLoi <> 0
     THROW 51700, N'Kiểm tra đối tượng Phần 2 thất bại. Xem kết quả và số bảng ở trên.', 1;
 
-PRINT N'ĐẠT: 30 bảng, 4 thủ tục, 4 trigger đang bật và 2 hàm vô hướng.';
+PRINT N'ĐẠT: 30 bảng, 7 thủ tục, 4 trigger đang bật và 2 hàm vô hướng.';

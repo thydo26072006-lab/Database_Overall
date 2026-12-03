@@ -1,3 +1,5 @@
+> Tài liệu lịch sử trước khi chuyển sang Yêu cầu 1. Xem [bản hiện hành](BAO_CAO_MUC_3_1.md); không dùng tài liệu này để kê điểm Yêu cầu 2.
+
 # 3.2. Quy trình quản lý công thức và định lượng – Yêu cầu 2 (bổ sung)
 
 ## Mô tả

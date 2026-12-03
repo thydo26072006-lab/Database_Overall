@@ -1,6 +1,6 @@
 # Nạp cơ sở dữ liệu thử BTL2_P3_DEMO
 
-Dùng một instance SQL Server 2022 trở lên và tài khoản Windows có quyền tạo cơ sở dữ liệu. Hai tệp SQL được lưu nguyên bản từ các nhánh nguồn.
+Dùng một instance SQL Server 2022 trở lên và tài khoản Windows có quyền tạo cơ sở dữ liệu. SQL tổng hợp được đồng bộ phần Người 5; tệp bổ sung Người 1 giữ nguyên.
 
 | Thứ tự | Tệp | Nguồn và tác dụng |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ Dữ liệu mẫu mới nạp có 30 bảng, 6 danh mục, 7 món, 13 size và 2
 
 ## Kiểm tra đối tượng Phần 2
 
-Sau khi nạp hai script, chạy [03_Kiem_tra_doi_tuong_Phan2.sql](03_Kiem_tra_doi_tuong_Phan2.sql) trong CSDL đích. Script chỉ đọc metadata và cần tài khoản nhìn thấy metadata của toàn bộ đối tượng trong CSDL. Kết quả đạt gồm 30 bảng, 4 thủ tục, 2 trigger đang bật và 2 hàm vô hướng. Khi sai tên, loại, số bảng hoặc trạng thái trigger, SQL Server trả lỗi `51700` và `sqlcmd -b` thoát với mã khác 0.
+Sau khi nạp hai script, chạy [03_Kiem_tra_doi_tuong_Phan2.sql](03_Kiem_tra_doi_tuong_Phan2.sql) trong CSDL đích. Script chỉ đọc metadata và cần tài khoản nhìn thấy metadata của toàn bộ đối tượng trong CSDL. Kết quả đạt gồm 30 bảng, 7 thủ tục, 4 trigger đang bật và 2 hàm vô hướng. Khi sai tên, loại, số bảng hoặc trạng thái trigger, SQL Server trả lỗi `51700` và `sqlcmd -b` thoát với mã khác 0.
 
 ```powershell
 sqlcmd -S 'localhost\YUSHINOMI' -E -C -d BTL2_P3_DEMO -b -f 65001 -i '.\database\03_Kiem_tra_doi_tuong_Phan2.sql'
@@ -67,7 +67,7 @@ Trong SSMS, chọn CSDL đích trước khi chạy toàn bộ tệp.
 
 ## Dựng lại dữ liệu demo trước buổi trình bày
 
-Dùng [Khoi_Tao_Du_Lieu_Demo.ps1](Khoi_Tao_Du_Lieu_Demo.ps1) để dựng một CSDL sạch dưới tên mới. Script chạy hai tệp SQL theo thứ tự, kiểm tra 38 đối tượng, số lượng dữ liệu mẫu và hai kết quả hàm. Nếu tên CSDL đã tồn tại, script dừng ở bước đầu và giữ dữ liệu của CSDL đó.
+Dùng [Khoi_Tao_Du_Lieu_Demo.ps1](Khoi_Tao_Du_Lieu_Demo.ps1) để dựng một CSDL sạch dưới tên mới. Script chạy hai tệp SQL theo thứ tự, kiểm tra các đối tượng yêu cầu, số lượng dữ liệu mẫu và hai kết quả hàm. Nếu tên CSDL đã tồn tại, script dừng ở bước đầu và giữ dữ liệu của CSDL đó.
 
 Từ thư mục gốc của bản checkout Người 5, chạy PowerShell với tài khoản có quyền tạo CSDL. Đổi instance theo máy đang dùng. Tham số `-TrustServerCertificate` dành cho instance thử cục bộ dùng chứng chỉ tự ký.
 
@@ -81,3 +81,6 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File '.\database\Khoi_T
 4. Để quay về CSDL cũ, dừng backend, khôi phục giá trị `DB_NAME` đã ghi lại rồi chạy lại `npm start`. Nếu bước nạp báo lỗi giữa chừng, giữ backend ở CSDL đang dùng. Sửa lỗi rồi chạy lại với tên mới.
 
 Script tạo CSDL và kiểm tra kết quả. Việc chuyển backend được thực hiện sau khi xác nhận bản mới sẵn sàng.
+
+## Bổ sung CRUD công thức (Người 5, mục 2.1)
+SQL tổng hợp đã có ba thủ tục mới và demo. Với CSDL demo đã tạo trước đó, chỉ chạy `nguoi5/07_Thu_tuc_CRUD_Cong_thuc.sql` rồi `nguoi5/08_Demo_CRUD_Cong_thuc.sql` trong CSDL đích (không chạy lại script tạo CSDL). Script metadata hiện kiểm tra thêm ba thủ tục.
