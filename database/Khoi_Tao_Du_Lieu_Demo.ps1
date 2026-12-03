@@ -52,7 +52,7 @@ IF (SELECT COUNT(*) FROM dbo.DANH_MUC_MON) <> 6
     OR (SELECT COUNT(*) FROM dbo.CA_LAM WHERE NgayLam = '20261113') <> 2
     THROW 51900, 'Unexpected demo row counts.', 1;
 
-IF ISNULL(dbo.fn_N5_DemLuaChonTheoDanhMuc('DM_DOUONG'), -1) <> 8
+IF dbo.fn_N5_TinhTongTienHang('KHONG_CO') IS NOT NULL
     OR ISNULL(dbo.fn_N5_TonKhoDenThoiDiem('HH_KIEMTHU', '20261130'), -1) <> 8
     THROW 51901, 'Unexpected demo function results.', 1;
 

@@ -1619,76 +1619,42 @@ GO
 
 
 /* ====================================================================
-PHẦN 15: NGƯỜI 5 — 2.4.a Hàm 1 đếm cấu hình theo cây danh mục
-FILE NGUỒN TRONG THƯ MỤC FIX: nguoi5/03_Ham_1.sql
+PHẦN 15: NGƯỜI 5 — 2.4.a Hàm 1 tính tổng tiền hàng
+FILE NGUỒN: nguoi5/03_Ham_1.sql
 ==================================================================== */
 
-/* NGƯỜI 5 | File 03_Ham_1.sql | Bản sửa theo EERD_UPDATE.xlsx. */
-/* Chuẩn: EERD_UPDATE.xlsx và EERD_VE_LAI.drawio main đã khôi phục.
-   Phạm vi thống kê gồm DoUong, DoAn và Topping/TC; đếm cấu hình,
-   không khẳng định topping bán riêng hoặc món có đủ công thức/tồn. */
-/* Người 5 — Hàm 1, bàn giao demo cho Người 3.
-   Input: mã danh mục gốc VARCHAR(30).
-   Output: BIGINT = số cặp món–size đang bán trong danh mục và mọi cấp con.
-   NULL: mã NULL/rỗng/không tồn tại, hoặc phát hiện chu trình dữ liệu.
-   0: danh mục hợp lệ nhưng không có lựa chọn đang bán.
-   Không kiểm tra công thức/khả năng pha chế; đây là thống kê cấu hình thực đơn.
-*/
+/* Người 5 — Hàm 1: tính tổng tiền hàng của đơn (BR15, BR19).
+   Gồm Mua, TangKM, Topping theo giá lưu lúc bán; chưa trừ ưu đãi/điểm.
+   Đơn rỗng trả 0; mã sai hoặc tổng vượt DECIMAL(18,2) trả NULL.
+   IF và WHILE; chỉ sửa biến bảng cục bộ. */
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
-CREATE OR ALTER FUNCTION dbo.fn_N5_DemLuaChonTheoDanhMuc
-(
-    @MaDanhMuc VARCHAR(30)
-)
-RETURNS BIGINT
+CREATE OR ALTER FUNCTION dbo.fn_N5_TinhTongTienHang
+(@MaDonHang VARCHAR(30))
+RETURNS DECIMAL(18,2)
 AS
 BEGIN
-    IF NULLIF(LTRIM(RTRIM(@MaDanhMuc)), '') IS NULL
-        RETURN NULL;
-    IF NOT EXISTS (SELECT 1 FROM dbo.DANH_MUC_MON WHERE MaDanhMuc = @MaDanhMuc)
+    IF NULLIF(LTRIM(RTRIM(@MaDonHang)), '') IS NULL RETURN NULL;
+    IF NOT EXISTS (SELECT 1 FROM dbo.DON_HANG WHERE MaDonHang=@MaDonHang)
         RETURN NULL;
 
-    DECLARE @HangDoi TABLE
-    (
-        MaDanhMuc VARCHAR(30) PRIMARY KEY,
-        DaDuyet BIT NOT NULL
-    );
-    INSERT @HangDoi VALUES (@MaDanhMuc, 0);
+    DECLARE @Dong TABLE(STT INT PRIMARY KEY, ThanhTien DECIMAL(30,2));
+    INSERT @Dong
+    SELECT STT,SoLuong*DonGiaTaiThoiDiemBan
+    FROM dbo.CHI_TIET_DON_HANG WHERE MaDonHang=@MaDonHang;
 
-    DECLARE @MaDangDuyet VARCHAR(30), @Tong BIGINT = 0, @SoLuaChon BIGINT;
-    WHILE EXISTS (SELECT 1 FROM @HangDoi WHERE DaDuyet = 0)
+    DECLARE @STT INT,@Tien DECIMAL(30,2),@Tong DECIMAL(37,2)=0;
+    WHILE EXISTS(SELECT 1 FROM @Dong)
     BEGIN
-        SELECT TOP (1) @MaDangDuyet = MaDanhMuc
-        FROM @HangDoi WHERE DaDuyet = 0 ORDER BY MaDanhMuc;
-
-        SELECT @SoLuaChon = COUNT_BIG(*)
-        FROM dbo.MON AS m
-        JOIN dbo.SIZE_MON AS s ON s.MaMon = m.MaMon
-        WHERE m.MaDanhMuc = @MaDangDuyet
-          AND m.TrangThaiKinhDoanh = 'DangBan'
-          AND s.TrangThaiSize = 'DangBan';
-        SET @Tong = @Tong + @SoLuaChon;
-        UPDATE @HangDoi SET DaDuyet = 1 WHERE MaDanhMuc = @MaDangDuyet;
-
-        -- Mỗi danh mục chỉ có một cha; gặp lại nút đã vào hàng đợi là chu trình.
-        -- BR04 yêu cầu ngăn chu trình ở tầng ghi; nhánh này phòng vệ dữ liệu nhập ngoài.
-        IF EXISTS
-        (
-            SELECT 1 FROM dbo.DANH_MUC_MON AS dm
-            JOIN @HangDoi AS q ON q.MaDanhMuc = dm.MaDanhMuc
-            WHERE dm.MaDanhMucCha = @MaDangDuyet
-        )
-            RETURN NULL;
-
-        INSERT @HangDoi (MaDanhMuc, DaDuyet)
-        SELECT MaDanhMuc, 0 FROM dbo.DANH_MUC_MON
-        WHERE MaDanhMucCha = @MaDangDuyet;
+        SELECT TOP (1) @STT=STT,@Tien=ThanhTien FROM @Dong ORDER BY STT;
+        SET @Tong=@Tong+@Tien;
+        IF @Tong>9999999999999999.99 RETURN NULL;
+        DELETE FROM @Dong WHERE STT=@STT;
     END;
-    RETURN @Tong;
+    RETURN CONVERT(DECIMAL(18,2),@Tong);
 END;
 GO
-
 
 
 /* ====================================================================
@@ -1955,26 +1921,38 @@ GO
 
 
 /* ====================================================================
-PHẦN 23: NGƯỜI 3 — 2.4.a demo Hàm 1 nhận từ Người 5
-FILE NGUỒN TRONG THƯ MỤC FIX: nguoi3/07_Demo_Ham_1.sql
+PHẦN 23: NGƯỜI 3 — demo Hàm 1 nhận từ Người 5
+FILE NGUỒN: nguoi5/06_Demo_Ham_1_ban_giao.sql
 ==================================================================== */
 
-/* NGƯỜI 3 | TASK 2.4.a DEMO HÀM 1, nhận mã hàm từ Người 5.
-   Phải tạo Hàm 1 trước file này. Dùng seed chung, không dùng ROOT/CHILD cũ. */
-DECLARE @KQ TABLE(Ca NVARCHAR(100),KyVong BIGINT,ThucTe BIGINT);
-INSERT @KQ VALUES
-(N'Đồ uống gồm các danh mục con',8,dbo.fn_N5_DemLuaChonTheoDanhMuc('DM_DOUONG')),
-(N'Trà chỉ tính size đang bán',5,dbo.fn_N5_DemLuaChonTheoDanhMuc('DM_TRA')),
-(N'Topping là cấu hình TC, không bán độc lập',2,dbo.fn_N5_DemLuaChonTheoDanhMuc('DM_TOPPING')),
-(N'Danh mục hợp lệ nhưng rỗng',0,dbo.fn_N5_DemLuaChonTheoDanhMuc('DM_RONG')),
-(N'Mã không tồn tại',NULL,dbo.fn_N5_DemLuaChonTheoDanhMuc('KHONG_CO')),
-(N'Tham số NULL',NULL,dbo.fn_N5_DemLuaChonTheoDanhMuc(NULL)),
-(N'Tham số rỗng',NULL,dbo.fn_N5_DemLuaChonTheoDanhMuc('  '));
-SELECT *,CASE WHEN ThucTe=KyVong OR (ThucTe IS NULL AND KyVong IS NULL) THEN 'PASS' ELSE 'FAIL' END AS KetQua FROM @KQ;
-IF EXISTS(SELECT KyVong,ThucTe FROM @KQ WHERE KyVong<>ThucTe OR (KyVong IS NULL AND ThucTe IS NOT NULL) OR (KyVong IS NOT NULL AND ThucTe IS NULL))
-    THROW 51993,N'Demo Hàm 1 không khớp kỳ vọng.',1;
+/* Người 3 nhận demo Hàm 1; Người 5 bàn giao kỳ vọng.
+   Dùng dữ liệu chung, không thay đổi dữ liệu sau demo. */
+IF @@TRANCOUNT<>0 THROW 51990,N'Demo cần giao dịch riêng.',1;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    INSERT dbo.DON_HANG(MaDonHang,ThoiDiemTao,MaBan,MaNVTao,STTDongKeTiep)
+    VALUES('N5_DON','20261113 09:00','B01','NV01',4);
+    DECLARE @KQ TABLE(Ca NVARCHAR(100),KyVong DECIMAL(18,2),ThucTe DECIMAL(18,2));
+    INSERT @KQ VALUES(N'Đơn rỗng',0,dbo.fn_N5_TinhTongTienHang('N5_DON'));
+    INSERT dbo.CHI_TIET_DON_HANG(MaDonHang,STT,SoLuong,DonGiaTaiThoiDiemBan,TenMonTaiThoiDiemBan,MaCongThucApDung,MaSizeChon,LoaiDong,MaMon,STTDongMonChinh)
+    VALUES('N5_DON',1,2,30000,N'Trà sữa','CT_TRA_SUA_M','M','Mua','TRA_SUA',NULL),
+          ('N5_DON',3,2,5000,N'Trân châu','CT_TP_TRANCHAU_TC','TC','Topping','TP_TRANCHAU',1);
+    INSERT @KQ VALUES
+      (N'Món mua và topping, STT không liên tục',70000,dbo.fn_N5_TinhTongTienHang('N5_DON')),
+      (N'Mã không tồn tại',NULL,dbo.fn_N5_TinhTongTienHang('KHONG_CO')),
+      (N'Mã NULL',NULL,dbo.fn_N5_TinhTongTienHang(NULL)),
+      (N'Mã rỗng',NULL,dbo.fn_N5_TinhTongTienHang('  '));
+    SELECT *,CASE WHEN KyVong=ThucTe OR (KyVong IS NULL AND ThucTe IS NULL) THEN 'PASS' ELSE 'FAIL' END AS KetQua FROM @KQ;
+    IF EXISTS(SELECT KyVong FROM @KQ EXCEPT SELECT ThucTe FROM @KQ)
+       OR EXISTS(SELECT 1 FROM @KQ WHERE KyVong<>ThucTe OR (KyVong IS NULL AND ThucTe IS NOT NULL) OR (KyVong IS NOT NULL AND ThucTe IS NULL))
+       THROW 51993,N'Demo Hàm 1 không khớp kỳ vọng.',1;
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO
-
 
 
 /* ====================================================================
@@ -2218,77 +2196,66 @@ GO
 
 
 /* ====================================================================
-PHẦN 30: NGƯỜI 5 — truy vấn 4, GROUP BY và hàm tổng hợp
-FILE NGUỒN TRONG THƯ MỤC FIX: nguoi5/01_Truy_van_4.sql
+PHẦN 30: NGƯỜI 5 — truy vấn 4 tiêu hao nguyên liệu
+FILE NGUỒN: nguoi5/01_Truy_van_4.sql
 ==================================================================== */
 
-/* NGƯỜI 5 | File 01_Truy_van_4.sql | Bản sửa theo EERD_UPDATE.xlsx. */
-/* Chuẩn: EERD_UPDATE.xlsx và EERD_VE_LAI.drawio main đã khôi phục.
-   Phạm vi thống kê gồm DoUong, DoAn và Topping/TC; đếm cấu hình,
-   không khẳng định topping bán riêng hoặc món có đủ công thức/tồn. */
-/* Người 5 — Truy vấn 4 (mục 1.3 / hàng 1.2.d bảng kê).
-   Màn hình quản lý thực đơn: thống kê lựa chọn đang bán theo danh mục trực tiếp.
-   Dạng: SELECT, FROM, WHERE, GROUP BY, ORDER BY và hàm tổng hợp.
-   Chạy trên lược đồ main đã đồng bộ. Không thay đổi dữ liệu.
-   Mỗi lựa chọn là một cặp (MaMon, MaSize), không phải một món riêng.
-*/
-SELECT dm.MaDanhMuc, dm.TenDanhMuc,
-       COUNT(DISTINCT m.MaMon) AS SoMonDangBan,
-       COUNT_BIG(*) AS SoLuaChonSize,
-       MIN(s.GiaBan) AS GiaThapNhat,
-       MAX(s.GiaBan) AS GiaCaoNhat,
-       CAST(AVG(s.GiaBan) AS DECIMAL(18,2)) AS GiaTrungBinhMoiSize
-FROM dbo.DANH_MUC_MON AS dm
-JOIN dbo.MON AS m ON m.MaDanhMuc = dm.MaDanhMuc
-JOIN dbo.SIZE_MON AS s ON s.MaMon = m.MaMon
-WHERE m.TrangThaiKinhDoanh = 'DangBan'
-  AND s.TrangThaiSize = 'DangBan'
-GROUP BY dm.MaDanhMuc, dm.TenDanhMuc
-ORDER BY SoLuaChonSize DESC, dm.MaDanhMuc;
-GO
+/* Người 5 — Truy vấn 4: thống kê tiêu hao nguyên liệu khi bán hàng.
+   BR21, BR63, BR87: dùng lượng đã chốt, không tính lại công thức.
+   Chỉ đơn đã thanh toán; gồm món mua, món tặng, topping. */
+DECLARE @TuNgay DATE='20261101', @DenNgay DATE='20261130';
+IF @TuNgay IS NULL OR @DenNgay IS NULL OR @TuNgay>@DenNgay
+    THROW 51501,N'Khoảng ngày không hợp lệ.',1;
+DECLARE @DenLoaiTru DATETIME2(0)=NULL;
+IF @DenNgay<CONVERT(DATE,'99991231')
+    SET @DenLoaiTru=DATEADD(DAY,1,CONVERT(DATETIME2(0),@DenNgay));
 
+SELECT h.MaHangHoa,h.TenHangHoa,th.DonViTinhApDung AS DonViTinh,
+       COUNT(DISTINCT th.MaDonHang) AS SoDonHang,
+       SUM(CASE WHEN ct.LoaiDong='Mua' THEN th.SoLuongTieuHao ELSE 0 END) AS TieuHaoMonMua,
+       SUM(CASE WHEN ct.LoaiDong='TangKM' THEN th.SoLuongTieuHao ELSE 0 END) AS TieuHaoMonTang,
+       SUM(CASE WHEN ct.LoaiDong='Topping' THEN th.SoLuongTieuHao ELSE 0 END) AS TieuHaoTopping,
+       SUM(th.SoLuongTieuHao) AS TongTieuHao
+FROM dbo.TIEU_HAO_DON_HANG th
+JOIN dbo.HANG_HOA h ON h.MaHangHoa=th.MaHangHoa
+JOIN dbo.CHI_TIET_DON_HANG ct ON ct.MaDonHang=th.MaDonHang AND ct.STT=th.STTDong
+JOIN dbo.DON_HANG dh ON dh.MaDonHang=th.MaDonHang
+JOIN dbo.THANH_TOAN tt ON tt.MaDonHang=th.MaDonHang
+WHERE h.LoaiHang='NguyenLieu' AND dh.TrangThaiDonHang='DaThanhToan'
+  AND th.SoLuongTieuHao>0
+  AND tt.ThoiGianThanhToan>=@TuNgay
+  AND (@DenLoaiTru IS NULL OR tt.ThoiGianThanhToan<@DenLoaiTru)
+GROUP BY h.MaHangHoa,h.TenHangHoa,th.DonViTinhApDung
+ORDER BY th.DonViTinhApDung,TongTieuHao DESC,h.MaHangHoa;
+GO
 
 
 /* ====================================================================
-PHẦN 31: NGƯỜI 5 — truy vấn 5, hai tầng truy vấn con và AVG
-FILE NGUỒN TRONG THƯ MỤC FIX: nguoi5/02_Truy_van_5.sql
+PHẦN 31: NGƯỜI 5 — truy vấn 5 khuyến mãi hết ngân sách
+FILE NGUỒN: nguoi5/02_Truy_van_5.sql
 ==================================================================== */
 
-/* NGƯỜI 5 | File 02_Truy_van_5.sql | Bản sửa theo EERD_UPDATE.xlsx. */
-/* Chuẩn: EERD_UPDATE.xlsx và EERD_VE_LAI.drawio main đã khôi phục.
-   Phạm vi thống kê gồm DoUong, DoAn và Topping/TC; đếm cấu hình,
-   không khẳng định topping bán riêng hoặc món có đủ công thức/tồn. */
-/* Người 5 — Truy vấn 5 (mục 1.3 / hàng 1.2.e bảng kê).
-   Màn hình rà soát giá: món có giá trung bình các size đang bán
-   cao hơn trung bình giá của từng món đang bán trên toàn thực đơn.
-   Hai tầng truy vấn con lồng nhau trong HAVING:
-     tầng 1: AVG(g.GiaTBMon); tầng 2: AVG(s2.GiaBan), GROUP BY m2.MaMon.
-   Mỗi món có trọng số bằng nhau trong ngưỡng so sánh.
-   Chạy trên lược đồ main đã đồng bộ. Không thay đổi dữ liệu.
-*/
-SELECT m.MaMon, m.TenMon, COUNT_BIG(*) AS SoSizeDangBan,
-       CAST(AVG(s.GiaBan) AS DECIMAL(18,2)) AS GiaTrungBinhMon
-FROM dbo.MON AS m
-JOIN dbo.SIZE_MON AS s ON s.MaMon = m.MaMon
-WHERE m.TrangThaiKinhDoanh = 'DangBan'
-  AND s.TrangThaiSize = 'DangBan'
-GROUP BY m.MaMon, m.TenMon
-HAVING AVG(s.GiaBan) >
-(
-    SELECT AVG(g.GiaTBMon)
-    FROM
-    (
-        SELECT m2.MaMon, AVG(s2.GiaBan) AS GiaTBMon
-        FROM dbo.MON AS m2
-        JOIN dbo.SIZE_MON AS s2 ON s2.MaMon = m2.MaMon
-        WHERE m2.TrangThaiKinhDoanh = 'DangBan'
-          AND s2.TrangThaiSize = 'DangBan'
-        GROUP BY m2.MaMon
-    ) AS g
-)
-ORDER BY GiaTrungBinhMon DESC, m.MaMon;
+/* Người 5 — Truy vấn 5: tìm khuyến mãi đã dùng hết ngân sách (BR47).
+   Chỉ tính SoTienGiam đã chốt; không tính đang giữ hoặc đã hủy.
+   NULL ngân sách = không giới hạn; ngân sách 0 cũng là hết ngân sách.
+   Hai truy vấn con lồng nhau trong WHERE:
+   tầng ngoài SUM, tầng trong chọn các khoản giảm đã chốt. */
+SELECT km.MaKM,km.TenKM,km.NganSachToiDa
+FROM dbo.KHUYEN_MAI km
+WHERE km.NganSachToiDa IS NOT NULL
+  AND km.NganSachToiDa <=
+  (
+      SELECT COALESCE(SUM(x.SoTienGiam),0)
+      FROM
+      (
+          SELECT a.MaKM,a.SoTienGiam
+          FROM dbo.AP_DUNG_KM a
+          WHERE a.TrangThaiApDung='DaChot'
+      ) AS x
+      WHERE x.MaKM=km.MaKM
+  )
+ORDER BY km.MaKM;
 GO
-
 
 
 /* ====================================================================

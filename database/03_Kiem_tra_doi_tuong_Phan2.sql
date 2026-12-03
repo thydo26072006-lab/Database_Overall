@@ -48,7 +48,7 @@ VALUES
     (N'trg_N1_CongThuc_PhienBan', 'TR', N'CONG_THUC'),
     (N'trg_N1_ChiTietCongThuc_NguyenLieu', 'TR', N'CHI_TIET_CONG_THUC'),
     (N'usp_N3_TongHopPhanCongTheoCa', 'P', NULL),
-    (N'fn_N5_DemLuaChonTheoDanhMuc', 'FN', NULL),
+    (N'fn_N5_TinhTongTienHang', 'FN', NULL),
     (N'fn_N5_TonKhoDenThoiDiem', 'FN', NULL);
 
 DECLARE @KetQua TABLE (
