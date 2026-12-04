@@ -11,7 +11,9 @@ IF EXISTS(SELECT 1 FROM dbo.CHI_TIET_CONG_THUC WHERE MaCongThuc=''N5_CRUD_TEST''
 GO
 EXEC dbo.usp_FIX_Test N'N5 định lượng không hợp lệ',N'EXEC dbo.usp_N5_ThemChiTietCongThuc ''CT_TRA_SUA_M'',''HH_TRA'',0,''CoDinh'';',51520;
 GO
-EXEC dbo.usp_FIX_Test N'N5 cập nhật dòng không có',N'EXEC dbo.usp_N5_CapNhatChiTietCongThuc ''CT_TRA_SUA_M'',''KHONG_CO'',12,''CoDinh'';',51521;
+EXEC dbo.usp_FIX_Test N'N5 thời gian hiệu lực không hợp lệ',N'
+INSERT dbo.CONG_THUC(MaCongThuc,MaMon,MaSize,TuLuc,DenLuc,TrangThai)
+VALUES(''N5_CRUD_TEST'',''TRA_SUA'',''M'',''20261201'',''20261110'',''Nhap'');',547;
 GO
 EXEC dbo.usp_FIX_Test N'N5 xóa dòng không có',N'EXEC dbo.usp_N5_XoaChiTietCongThuc ''CT_TRA_SUA_M'',''KHONG_CO'';',51521;
 GO
