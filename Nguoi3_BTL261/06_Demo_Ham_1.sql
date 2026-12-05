@@ -1,61 +1,52 @@
--- H0. Kiểm tra Hàm 1 của Người 5 đã được tạo trong CSDL kiểm thử.
-SELECT DB_NAME() AS CSDL, name AS Ham
-FROM sys.objects
-WHERE object_id = OBJECT_ID(N'dbo.fn_N5_DemLuaChonTheoDanhMuc', N'FN');
-GO
+-- BTL2 Người 3. Demo hàm 1 từ Người 5.
+SET NOCOUNT ON;
+IF OBJECT_ID(N'dbo.fn_N5_TinhTongTienHang', N'FN') IS NULL
+    THROW 51991, N'CSDL hiện tại chưa có Hàm 1 tính tổng tiền hàng.', 1;
 
--- H1. Đối chiếu cây danh mục và các cấu hình size trong seed tích hợp.
-SELECT MaDanhMuc, TenDanhMuc, MaDanhMucCha
-FROM dbo.DANH_MUC_MON
-WHERE MaDanhMuc IN ('DM_DOUONG', 'DM_CAPHE', 'DM_TRA', 'DM_DOAN', 'DM_TOPPING', 'DM_RONG')
-ORDER BY MaDanhMucCha, MaDanhMuc;
+IF @@TRANCOUNT<>0 THROW 51990,N'Demo cần giao dịch riêng.',1;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    INSERT dbo.DON_HANG(MaDonHang,ThoiDiemTao,MaBan,MaNVTao,STTDongKeTiep)
+    VALUES('N5_DON','20261113 09:00','B01','NV01',4);
+    DECLARE @KQ TABLE
+    (
+        STT INT IDENTITY PRIMARY KEY,
+        Ca NVARCHAR(100),
+        DauVao NVARCHAR(40),
+        KyVong DECIMAL(18,2),
+        ThucTe DECIMAL(18,2)
+    );
+    SELECT DB_NAME() AS CSDL, MaDonHang, ThoiDiemTao, MaBan, MaNVTao
+    FROM dbo.DON_HANG WHERE MaDonHang = 'N5_DON';
+    SELECT COUNT(*) AS SoDongTruocKhiThemMon
+    FROM dbo.CHI_TIET_DON_HANG WHERE MaDonHang = 'N5_DON';
+    INSERT @KQ VALUES(N'Đơn rỗng',N'N5_DON',0,dbo.fn_N5_TinhTongTienHang('N5_DON'));
+    INSERT dbo.CHI_TIET_DON_HANG(MaDonHang,STT,SoLuong,DonGiaTaiThoiDiemBan,TenMonTaiThoiDiemBan,MaCongThucApDung,MaSizeChon,LoaiDong,MaMon,STTDongMonChinh)
+    VALUES('N5_DON',1,2,30000,N'Trà sữa','CT_TRA_SUA_M','M','Mua','TRA_SUA',NULL),
+          ('N5_DON',3,2,5000,N'Trân châu','CT_TP_TRANCHAU_TC','TC','Topping','TP_TRANCHAU',1);
+    SELECT MaDonHang, STT, LoaiDong, TenMonTaiThoiDiemBan, MaSizeChon,
+           STTDongMonChinh, SoLuong, DonGiaTaiThoiDiemBan,
+           SoLuong * DonGiaTaiThoiDiemBan AS ThanhTien
+    FROM dbo.CHI_TIET_DON_HANG
+    WHERE MaDonHang = 'N5_DON'
+    ORDER BY STT;
 
-SELECT m.MaDanhMuc, m.MaMon, m.LoaiMon, m.TrangThaiKinhDoanh,
-       s.MaSize, s.TrangThaiSize
-FROM dbo.MON AS m
-LEFT JOIN dbo.SIZE_MON AS s ON s.MaMon = m.MaMon
-WHERE m.MaDanhMuc IN ('DM_DOUONG', 'DM_CAPHE', 'DM_TRA', 'DM_DOAN', 'DM_TOPPING', 'DM_RONG')
-ORDER BY m.MaDanhMuc, m.MaMon, s.MaSize;
-GO
+    INSERT @KQ VALUES
+      (N'Món mua và topping, STT không liên tục',N'N5_DON',70000,dbo.fn_N5_TinhTongTienHang('N5_DON')),
+      (N'Mã không tồn tại',N'KHONG_CO',NULL,dbo.fn_N5_TinhTongTienHang('KHONG_CO')),
+      (N'Mã NULL',N'NULL',NULL,dbo.fn_N5_TinhTongTienHang(NULL)),
+      (N'Mã chỉ có khoảng trắng',N'<2 dấu cách>',NULL,dbo.fn_N5_TinhTongTienHang('  '));
+    SELECT STT, Ca, DauVao, KyVong, ThucTe,
+           CASE WHEN KyVong = ThucTe OR (KyVong IS NULL AND ThucTe IS NULL)
+                THEN 'PASS' ELSE 'FAIL' END AS KetQua
+    FROM @KQ ORDER BY STT;
 
--- H2. Gọi hàm một lần cho mỗi ca và so kết quả, kể cả NULL.
-DECLARE @Ca TABLE
-(
-    STT INT PRIMARY KEY,
-    Ca NVARCHAR(100) NOT NULL,
-    MaDanhMuc VARCHAR(30) NULL,
-    KyVong BIGINT NULL
-);
-INSERT @Ca VALUES
-(1, N'Đồ uống gồm các danh mục con', 'DM_DOUONG', 8),
-(2, N'Trà chỉ tính món và size đang bán', 'DM_TRA', 5),
-(3, N'Đồ ăn có một quy cách đang bán', 'DM_DOAN', 1),
-(4, N'Topping được đếm theo cấu hình TC', 'DM_TOPPING', 2),
-(5, N'Danh mục hợp lệ nhưng rỗng', 'DM_RONG', 0),
-(6, N'Mã không tồn tại', 'KHONG_CO', NULL),
-(7, N'Tham số NULL', NULL, NULL),
-(8, N'Tham số chỉ có khoảng trắng', '  ', NULL);
-
-DECLARE @KetQua TABLE
-(
-    STT INT PRIMARY KEY,
-    ThucTe BIGINT NULL
-);
-INSERT @KetQua (STT, ThucTe)
-SELECT STT, dbo.fn_N5_DemLuaChonTheoDanhMuc(MaDanhMuc) FROM @Ca;
-
-SELECT c.Ca, QUOTENAME(c.MaDanhMuc, '''') AS DauVao, c.KyVong, k.ThucTe,
-       CASE WHEN k.ThucTe = c.KyVong OR (k.ThucTe IS NULL AND c.KyVong IS NULL)
-            THEN 'PASS' ELSE 'FAIL' END AS KetQua
-FROM @Ca AS c
-JOIN @KetQua AS k ON k.STT = c.STT
-ORDER BY c.STT;
-
-IF EXISTS
-(
-    SELECT STT, KyVong FROM @Ca
-    EXCEPT
-    SELECT STT, ThucTe FROM @KetQua
-)
-    THROW 51993, N'Demo Hàm 1 không khớp kỳ vọng của seed tích hợp.', 1;
+    IF EXISTS (SELECT STT, KyVong FROM @KQ EXCEPT SELECT STT, ThucTe FROM @KQ)
+       THROW 51993,N'Demo Hàm 1 không khớp kỳ vọng.',1;
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO
