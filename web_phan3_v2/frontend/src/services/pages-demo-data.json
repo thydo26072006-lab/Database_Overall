@@ -1,0 +1,914 @@
+{
+  "categories": [
+    {
+      "maDanhMuc": "DM_CAPHE",
+      "tenDanhMuc": "Cà phê",
+      "maDanhMucCha": "DM_DOUONG",
+      "soLuaChon": "3"
+    },
+    {
+      "maDanhMuc": "DM_RONG",
+      "tenDanhMuc": "Danh mục rỗng",
+      "maDanhMucCha": null,
+      "soLuaChon": "0"
+    },
+    {
+      "maDanhMuc": "DM_DOAN",
+      "tenDanhMuc": "Đồ ăn",
+      "maDanhMucCha": null,
+      "soLuaChon": "1"
+    },
+    {
+      "maDanhMuc": "DM_DOUONG",
+      "tenDanhMuc": "Đồ uống",
+      "maDanhMucCha": null,
+      "soLuaChon": "8"
+    },
+    {
+      "maDanhMuc": "DM_TOPPING",
+      "tenDanhMuc": "Topping",
+      "maDanhMucCha": null,
+      "soLuaChon": "2"
+    },
+    {
+      "maDanhMuc": "DM_TRA",
+      "tenDanhMuc": "Trà",
+      "maDanhMucCha": "DM_DOUONG",
+      "soLuaChon": "5"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "maMon": "BANH_QUY",
+        "tenMon": "Bánh quy",
+        "loaiMon": "DoAn",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_DOAN",
+        "tenDanhMuc": "Đồ ăn",
+        "sizes": [
+          {
+            "maSize": "TC",
+            "giaBan": 15000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      },
+      {
+        "maMon": "CF_SUA",
+        "tenMon": "Cà phê sữa",
+        "loaiMon": "DoUong",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_CAPHE",
+        "tenDanhMuc": "Cà phê",
+        "sizes": [
+          {
+            "maSize": "S",
+            "giaBan": 25000,
+            "trangThaiSize": "DangBan"
+          },
+          {
+            "maSize": "M",
+            "giaBan": 30000,
+            "trangThaiSize": "DangBan"
+          },
+          {
+            "maSize": "L",
+            "giaBan": 35000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      },
+      {
+        "maMon": "MON_NGUNG",
+        "tenMon": "Món ngừng bán",
+        "loaiMon": "DoUong",
+        "trangThaiKinhDoanh": "NgungBan",
+        "maDanhMuc": "DM_TRA",
+        "tenDanhMuc": "Trà",
+        "sizes": [
+          {
+            "maSize": "S",
+            "giaBan": 0,
+            "trangThaiSize": "NgungBan"
+          }
+        ]
+      },
+      {
+        "maMon": "TP_THACH",
+        "tenMon": "Thạch",
+        "loaiMon": "Topping",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_TOPPING",
+        "tenDanhMuc": "Topping",
+        "sizes": [
+          {
+            "maSize": "TC",
+            "giaBan": 6000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      },
+      {
+        "maMon": "TRA_DAO",
+        "tenMon": "Trà đào",
+        "loaiMon": "DoUong",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_TRA",
+        "tenDanhMuc": "Trà",
+        "sizes": [
+          {
+            "maSize": "S",
+            "giaBan": 30000,
+            "trangThaiSize": "NgungBan"
+          },
+          {
+            "maSize": "M",
+            "giaBan": 35000,
+            "trangThaiSize": "DangBan"
+          },
+          {
+            "maSize": "L",
+            "giaBan": 40000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      },
+      {
+        "maMon": "TRA_SUA",
+        "tenMon": "Trà sữa",
+        "loaiMon": "DoUong",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_TRA",
+        "tenDanhMuc": "Trà",
+        "sizes": [
+          {
+            "maSize": "S",
+            "giaBan": 25000,
+            "trangThaiSize": "DangBan"
+          },
+          {
+            "maSize": "M",
+            "giaBan": 30000,
+            "trangThaiSize": "DangBan"
+          },
+          {
+            "maSize": "L",
+            "giaBan": 35000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      },
+      {
+        "maMon": "TP_TRANCHAU",
+        "tenMon": "Trân châu",
+        "loaiMon": "Topping",
+        "trangThaiKinhDoanh": "DangBan",
+        "maDanhMuc": "DM_TOPPING",
+        "tenDanhMuc": "Topping",
+        "sizes": [
+          {
+            "maSize": "TC",
+            "giaBan": 5000,
+            "trangThaiSize": "DangBan"
+          }
+        ]
+      }
+    ],
+    "categories": [
+      {
+        "maDanhMuc": "DM_CAPHE",
+        "tenDanhMuc": "Cà phê"
+      },
+      {
+        "maDanhMuc": "DM_RONG",
+        "tenDanhMuc": "Danh mục rỗng"
+      },
+      {
+        "maDanhMuc": "DM_DOAN",
+        "tenDanhMuc": "Đồ ăn"
+      },
+      {
+        "maDanhMuc": "DM_DOUONG",
+        "tenDanhMuc": "Đồ uống"
+      },
+      {
+        "maDanhMuc": "DM_TOPPING",
+        "tenDanhMuc": "Topping"
+      },
+      {
+        "maDanhMuc": "DM_TRA",
+        "tenDanhMuc": "Trà"
+      }
+    ]
+  },
+  "staff": [
+    {
+      "maNV": "NVKHO",
+      "hoTen": "Người lập phiếu",
+      "trangThaiLamViec": "DangLam",
+      "ngaySinh": null,
+      "gioiTinh": null,
+      "diaChiChiTiet": null,
+      "diaChiPhuongXa": null,
+      "diaChiQuanHuyen": null,
+      "diaChiTinhThanh": null,
+      "ngayVaoLam": "2026-01-01",
+      "ngayNghiViec": null,
+      "tenNganHang": null,
+      "soTaiKhoan": null,
+      "chuTaiKhoan": null,
+      "soGiayToTuyThan": null,
+      "duocLapPhieuKho": true,
+      "soGioLam": 80,
+      "luongCoSo": 25000,
+      "heSoLuong": 1,
+      "luong": 2000000,
+      "phucVu": true,
+      "soBanPhuTrachToiDa": 0,
+      "thuNgan": false,
+      "duocHuyHoaDon": false,
+      "quanLy": false,
+      "duocDuyetKho": false,
+      "soCaLam": 0,
+      "lienHe": []
+    },
+    {
+      "maNV": "NV01",
+      "hoTen": "Phục vụ mẫu",
+      "trangThaiLamViec": "DangLam",
+      "ngaySinh": null,
+      "gioiTinh": null,
+      "diaChiChiTiet": null,
+      "diaChiPhuongXa": null,
+      "diaChiQuanHuyen": null,
+      "diaChiTinhThanh": null,
+      "ngayVaoLam": "2026-01-01",
+      "ngayNghiViec": null,
+      "tenNganHang": null,
+      "soTaiKhoan": null,
+      "chuTaiKhoan": null,
+      "soGiayToTuyThan": null,
+      "duocLapPhieuKho": false,
+      "soGioLam": 80,
+      "luongCoSo": 25000,
+      "heSoLuong": 1.2,
+      "luong": 2400000,
+      "phucVu": true,
+      "soBanPhuTrachToiDa": 2,
+      "thuNgan": false,
+      "duocHuyHoaDon": false,
+      "quanLy": false,
+      "duocDuyetKho": false,
+      "soCaLam": 2,
+      "lienHe": []
+    },
+    {
+      "maNV": "QL01",
+      "hoTen": "Quản lý duyệt kho",
+      "trangThaiLamViec": "DangLam",
+      "ngaySinh": null,
+      "gioiTinh": null,
+      "diaChiChiTiet": null,
+      "diaChiPhuongXa": null,
+      "diaChiQuanHuyen": null,
+      "diaChiTinhThanh": null,
+      "ngayVaoLam": "2026-01-01",
+      "ngayNghiViec": null,
+      "tenNganHang": null,
+      "soTaiKhoan": null,
+      "chuTaiKhoan": null,
+      "soGiayToTuyThan": null,
+      "duocLapPhieuKho": true,
+      "soGioLam": 80,
+      "luongCoSo": 40000,
+      "heSoLuong": 1.25,
+      "luong": 4000000,
+      "phucVu": false,
+      "soBanPhuTrachToiDa": null,
+      "thuNgan": false,
+      "duocHuyHoaDon": false,
+      "quanLy": true,
+      "duocDuyetKho": true,
+      "soCaLam": 0,
+      "lienHe": []
+    },
+    {
+      "maNV": "NV02",
+      "hoTen": "Thu ngân mẫu",
+      "trangThaiLamViec": "DangLam",
+      "ngaySinh": null,
+      "gioiTinh": null,
+      "diaChiChiTiet": null,
+      "diaChiPhuongXa": null,
+      "diaChiQuanHuyen": null,
+      "diaChiTinhThanh": null,
+      "ngayVaoLam": "2026-01-01",
+      "ngayNghiViec": null,
+      "tenNganHang": null,
+      "soTaiKhoan": null,
+      "chuTaiKhoan": null,
+      "soGiayToTuyThan": null,
+      "duocLapPhieuKho": false,
+      "soGioLam": 80,
+      "luongCoSo": 30000,
+      "heSoLuong": 1,
+      "luong": 2400000,
+      "phucVu": false,
+      "soBanPhuTrachToiDa": null,
+      "thuNgan": true,
+      "duocHuyHoaDon": true,
+      "quanLy": false,
+      "duocDuyetKho": false,
+      "soCaLam": 1,
+      "lienHe": []
+    }
+  ],
+  "shifts": [
+    {
+      "MaCa": "CA_1311_SANG",
+      "NgayLam": "2026-11-13",
+      "GioBatDau": "08:00:00",
+      "GioKetThuc": "12:00:00",
+      "SoNhanVienPhucVu": 1,
+      "SoBanDuocPhanCong": 2,
+      "SoLuotPhanCong": 2,
+      "TinhTrang": "Đã phân công"
+    },
+    {
+      "MaCa": "CA_1311_CHIEU",
+      "NgayLam": "2026-11-13",
+      "GioBatDau": "13:00:00",
+      "GioKetThuc": "17:00:00",
+      "SoNhanVienPhucVu": 0,
+      "SoBanDuocPhanCong": 0,
+      "SoLuotPhanCong": 0,
+      "TinhTrang": "Chưa phân công"
+    },
+    {
+      "MaCa": "CA_1411",
+      "NgayLam": "2026-11-14",
+      "GioBatDau": "08:00:00",
+      "GioKetThuc": "12:00:00",
+      "SoNhanVienPhucVu": 1,
+      "SoBanDuocPhanCong": 1,
+      "SoLuotPhanCong": 1,
+      "TinhTrang": "Đã phân công"
+    }
+  ],
+  "shiftDetails": {
+    "CA_1311_SANG": {
+      "shift": {
+        "MaCa": "CA_1311_SANG",
+        "NgayLam": "2026-11-13",
+        "GioBatDau": "08:00:00",
+        "GioKetThuc": "12:00:00"
+      },
+      "staffInShift": [
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "soBanToiDa": 2,
+          "soBanDangPhuTrach": 2
+        }
+      ],
+      "availableStaff": [
+        {
+          "maNV": "NVKHO",
+          "hoTen": "Người lập phiếu",
+          "ngayVaoLam": "2026-01-01",
+          "soBanToiDa": 0
+        }
+      ],
+      "assignments": [
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "maBan": "B01",
+          "tenBan": "Bàn 1",
+          "trangThaiBan": "HoatDong"
+        },
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "maBan": "B02",
+          "tenBan": "Bàn 2",
+          "trangThaiBan": "HoatDong"
+        }
+      ],
+      "tables": [
+        {
+          "maBan": "B01",
+          "tenBan": "Bàn 1",
+          "soGhe": 2,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B02",
+          "tenBan": "Bàn 2",
+          "soGhe": 4,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B03",
+          "tenBan": "Bàn 3",
+          "soGhe": 4,
+          "trangThaiHoatDong": "TamNgung"
+        }
+      ]
+    },
+    "CA_1311_CHIEU": {
+      "shift": {
+        "MaCa": "CA_1311_CHIEU",
+        "NgayLam": "2026-11-13",
+        "GioBatDau": "13:00:00",
+        "GioKetThuc": "17:00:00"
+      },
+      "staffInShift": [],
+      "availableStaff": [
+        {
+          "maNV": "NVKHO",
+          "hoTen": "Người lập phiếu",
+          "ngayVaoLam": "2026-01-01",
+          "soBanToiDa": 0
+        },
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "ngayVaoLam": "2026-01-01",
+          "soBanToiDa": 2
+        }
+      ],
+      "assignments": [],
+      "tables": [
+        {
+          "maBan": "B01",
+          "tenBan": "Bàn 1",
+          "soGhe": 2,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B02",
+          "tenBan": "Bàn 2",
+          "soGhe": 4,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B03",
+          "tenBan": "Bàn 3",
+          "soGhe": 4,
+          "trangThaiHoatDong": "TamNgung"
+        }
+      ]
+    },
+    "CA_1411": {
+      "shift": {
+        "MaCa": "CA_1411",
+        "NgayLam": "2026-11-14",
+        "GioBatDau": "08:00:00",
+        "GioKetThuc": "12:00:00"
+      },
+      "staffInShift": [
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "soBanToiDa": 2,
+          "soBanDangPhuTrach": 1
+        }
+      ],
+      "availableStaff": [
+        {
+          "maNV": "NVKHO",
+          "hoTen": "Người lập phiếu",
+          "ngayVaoLam": "2026-01-01",
+          "soBanToiDa": 0
+        }
+      ],
+      "assignments": [
+        {
+          "maNV": "NV01",
+          "hoTen": "Phục vụ mẫu",
+          "maBan": "B01",
+          "tenBan": "Bàn 1",
+          "trangThaiBan": "HoatDong"
+        }
+      ],
+      "tables": [
+        {
+          "maBan": "B01",
+          "tenBan": "Bàn 1",
+          "soGhe": 2,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B02",
+          "tenBan": "Bàn 2",
+          "soGhe": 4,
+          "trangThaiHoatDong": "HoatDong"
+        },
+        {
+          "maBan": "B03",
+          "tenBan": "Bàn 3",
+          "soGhe": 4,
+          "trangThaiHoatDong": "TamNgung"
+        }
+      ]
+    }
+  },
+  "goods": [
+    {
+      "MaHangHoa": "HH_BANH",
+      "TenHangHoa": "Bánh quy",
+      "DonViTinh": "gói",
+      "LoaiHang": "HangBanSan",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_CONGCU",
+      "TenHangHoa": "Bình lắc",
+      "DonViTinh": "cái",
+      "LoaiHang": "CongCu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_CAPHE",
+      "TenHangHoa": "Cà phê bột",
+      "DonViTinh": "g",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_DUONG",
+      "TenHangHoa": "Đường",
+      "DonViTinh": "g",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_CHUA_NHAP",
+      "TenHangHoa": "Hàng chưa nhập",
+      "DonViTinh": "kg",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_KIEMTHU",
+      "TenHangHoa": "Hàng thử tính tồn",
+      "DonViTinh": "kg",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_TINY",
+      "TenHangHoa": "Nguyên liệu có số lượng nhỏ",
+      "DonViTinh": "kg",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_SUA",
+      "TenHangHoa": "Sữa",
+      "DonViTinh": "ml",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_THACH",
+      "TenHangHoa": "Thạch",
+      "DonViTinh": "g",
+      "LoaiHang": "HangBanSan",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_TRA",
+      "TenHangHoa": "Trà",
+      "DonViTinh": "g",
+      "LoaiHang": "NguyenLieu",
+      "TrangThaiSuDung": "DangSuDung"
+    },
+    {
+      "MaHangHoa": "HH_TRANCHAU",
+      "TenHangHoa": "Trân châu",
+      "DonViTinh": "g",
+      "LoaiHang": "HangBanSan",
+      "TrangThaiSuDung": "DangSuDung"
+    }
+  ],
+  "waiters": [
+    {
+      "maNV": "NVKHO",
+      "hoTen": "Người lập phiếu",
+      "ngayVaoLam": "2026-01-01",
+      "soBanToiDa": 0
+    },
+    {
+      "maNV": "NV01",
+      "hoTen": "Phục vụ mẫu",
+      "ngayVaoLam": "2026-01-01",
+      "soBanToiDa": 2
+    }
+  ],
+  "recipes": {
+    "BANH_QUY/TC": [
+      {
+        "MaCongThuc": "CT_BANH_QUY_TC",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_BANH",
+            "DinhLuongCoSo": "1.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Bánh quy",
+            "DonViTinh": "gói"
+          }
+        ]
+      }
+    ],
+    "CF_SUA/S": [
+      {
+        "MaCongThuc": "CT_CF_SUA_S",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_CAPHE",
+            "DinhLuongCoSo": "18.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Cà phê bột",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "25.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          }
+        ]
+      }
+    ],
+    "CF_SUA/M": [
+      {
+        "MaCongThuc": "CT_CF_SUA_M",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_CAPHE",
+            "DinhLuongCoSo": "24.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Cà phê bột",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "35.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          }
+        ]
+      }
+    ],
+    "CF_SUA/L": [
+      {
+        "MaCongThuc": "CT_CF_SUA_L",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_CAPHE",
+            "DinhLuongCoSo": "30.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Cà phê bột",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "45.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          }
+        ]
+      }
+    ],
+    "MON_NGUNG/S": [],
+    "TP_THACH/TC": [
+      {
+        "MaCongThuc": "CT_TP_THACH_TC",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_THACH",
+            "DinhLuongCoSo": "25.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Thạch",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_DAO/S": [
+      {
+        "MaCongThuc": "CT_TRA_DAO_S",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "15.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "8.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_DAO/M": [
+      {
+        "MaCongThuc": "CT_TRA_DAO_M",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "20.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "10.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_DAO/L": [
+      {
+        "MaCongThuc": "CT_TRA_DAO_L",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "25.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "13.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_SUA/S": [
+      {
+        "MaCongThuc": "CT_TRA_SUA_S",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "15.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "80.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "8.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_SUA/M": [
+      {
+        "MaCongThuc": "CT_TRA_SUA_M",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "20.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "110.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "10.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TRA_SUA/L": [
+      {
+        "MaCongThuc": "CT_TRA_SUA_L",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_DUONG",
+            "DinhLuongCoSo": "25.000000",
+            "LoaiDinhLuong": "CoTheThayDoi",
+            "TenHangHoa": "Đường",
+            "DonViTinh": "g"
+          },
+          {
+            "MaHangHoa": "HH_SUA",
+            "DinhLuongCoSo": "140.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Sữa",
+            "DonViTinh": "ml"
+          },
+          {
+            "MaHangHoa": "HH_TRA",
+            "DinhLuongCoSo": "12.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trà",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ],
+    "TP_TRANCHAU/TC": [
+      {
+        "MaCongThuc": "CT_TP_TRANCHAU_TC",
+        "TrangThai": "KichHoat",
+        "GhiChu": null,
+        "TuLuc": "2026-11-01T00:00:00",
+        "DenLuc": "9999-12-31T00:00:00",
+        "ingredients": [
+          {
+            "MaHangHoa": "HH_TRANCHAU",
+            "DinhLuongCoSo": "30.000000",
+            "LoaiDinhLuong": "CoDinh",
+            "TenHangHoa": "Trân châu",
+            "DonViTinh": "g"
+          }
+        ]
+      }
+    ]
+  }
+}
